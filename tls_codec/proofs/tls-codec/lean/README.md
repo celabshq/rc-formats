@@ -42,6 +42,12 @@ cargo-hax 0.5.0, Lean v4.35.0 (no elan) and the Rust toolchain charon's driver l
 that charon runs without rustup. cargo-hax installs the charon and aeneas versions `hax.toml` pins
 into its tool cache on first use; Lean is not managed by hax.
 
+The derive tactics (`Verification/Derive/`) prove no obligation of this project. Their test
+fixture is the crate `../../../std-derive-test` (scenario `std-derive-test`): extract it with
+`cargo hax extract std-derive-test` from that directory after extracting `tls-codec`, then
+`lake build` in `std-derive-test/proofs/std-derive-test/lean` (it reuses this project's
+`.lake/packages`).
+
 ## Replay
 
 From `tls_codec/` (the crate directory):

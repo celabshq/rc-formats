@@ -1,0 +1,15 @@
+# hax scenario of the std-derive test crate (test fixture of TlsCodec's std derive tactics).
+[tools]
+# The same versions as ../hax.toml: this crate's extraction builds against
+# TlsCodec's, and the aeneas binary must match TlsCodec's aeneas Lean library.
+aeneas = "build-fdaef84"
+charon = "nightly-2026.10.31"
+
+[scenario.std-derive-test]
+backend = "lean"
+no-default-features = true
+charon-args = ["--translate-all-methods"]
+aeneas-args = [
+  "-external-names", "../proofs/tls-codec/lean/translation.json",
+  "-extra-includes=TlsCodec.Extraction,TlsCodec.Assumptions.MissingCoreModels,TlsCodec.Assumptions.MissingThirdPartyModels",
+]
