@@ -78,6 +78,43 @@ theorem checked_alloc_len.spec.functional_correctness (a : Std.Usize) (b : Std.U
   · exfalso; scalar_tac
   · intros; exfalso; scalar_tac
 
+theorem append_checked.spec.functional_correctness (out piece : alloc.vec.Vec Std.U8) :
+  ⦃ ⌜ True ⌝ ⦄
+  append_checked out piece
+  ⦃ ⇓? res => ⌜ (append_checked.post out piece res).holds ⌝ ⦄ := by
+  have hm := Usize.hcast_Isize_MAX_val
+  have hv : (Slice.len out).val + (Slice.len piece).val ≤ Usize.max →
+      (checkedLenAddVal (Slice.len out) (Slice.len piece)).val =
+        (Slice.len out).val + (Slice.len piece).val :=
+    checkedLenAddVal_val _ _
+  have hs : ∀ a b : Slice Std.U8, ⦃ ⌜ True ⌝ ⦄
+      core.Slice.Insts.CoreCmpPartialEqSlice.eq core.U8.Insts.CoreCmpPartialEqU8 a b
+      ⦃ ⇓ r => ⌜ r = decide (a.val = b.val) ⌝ ⦄ := fun a b =>
+    core.Slice.Insts.CoreCmpPartialEqSlice.eq_spec _ a b
+      core.U8.Insts.CoreCmpPartialEqU8.eq_decide_spec
+  mvcgen [append_checked, checked_capacity, checked_len_add_triple, alloc.vec.Vec.append_fit_spec]
+  all_goals try_vcs
+  all_goals (try intros)
+  all_goals (try simp only [continue_eq_tryCF] at *)
+  all_goals (try subst_vars)
+  all_goals (try simp only [append_checked.post])
+  all_goals (try mvcgen [CoreModels.core.num.Usize.saturating_add_spec, hs, spec.io.is_concat,
+    core.result.Result.Insts.CoreCmpPartialEqResult.eq, core.Tuple.Insts.CoreCmpPartialEqTuple,
+    core.Tuple.Insts.CoreCmpPartialEqTuple.eq, Error.Insts.CoreCmpPartialEqError.eq])
+  all_goals (try subst_vars)
+  -- the posts on the `Err` paths, which the run above leaves unevaluated
+  all_goals (try (unfold RustM.holds; intro _; (try simp only [core.result.Result.Err.injEq] at *); subst_vars; mvcgen [CoreModels.core.num.Usize.saturating_add_spec, hs, spec.io.is_concat,
+      core.result.Result.Insts.CoreCmpPartialEqResult.eq, core.Tuple.Insts.CoreCmpPartialEqTuple,
+      core.Tuple.Insts.CoreCmpPartialEqTuple.eq, Error.Insts.CoreCmpPartialEqError.eq]))
+  all_goals (try subst_vars)
+  all_goals (try (simp_all; done))
+  -- `Vec::append`'s fit condition and the `Ok` post: the checked sum fits
+  all_goals (try (unfold checkedLenAddRes at *; split at * <;> simp_all [Slice.len_val, Slice.length]))
+  all_goals (try scalar_tac)
+  -- `Error`'s `PartialEq` on `r = InvalidVectorLength`, `r` from the overflowing sum
+  all_goals (split at * <;> simp_all (config := { zetaDelta := true }))
+  all_goals (rename_i ha; subst ha; simp_all (config := { zetaDelta := true }))
+
 /-! ### quic_vec (VLBytes, ContentLength, Vec/Slice/Str/String) -/
 
 theorem quic_vec.tls_serialize_bytes_len.spec.functional_correctness (bytes : Slice Std.U8) :

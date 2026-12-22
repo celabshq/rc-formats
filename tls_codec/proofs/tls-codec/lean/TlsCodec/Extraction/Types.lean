@@ -28,7 +28,7 @@ set_option maxRecDepth 2048
 namespace tls_codec
 
 /-- Trait declaration: [tls_codec::Size]
-    Source: 'tls_codec/src/lib.rs', lines 279:0-282:1
+    Source: 'tls_codec/src/lib.rs', lines 283:0-286:1
     Visibility: public -/
 structure Size (Self : Type _) where
   tls_serialized_len : Self → RustM Std.Usize
@@ -49,12 +49,15 @@ inductive Error where
 | LibraryError : Error
 
 /-- Trait declaration: [tls_codec::Serialize]
-    Source: 'tls_codec/src/lib.rs', lines 290:0-330:1
+    Source: 'tls_codec/src/lib.rs', lines 294:0-352:1
     Visibility: public -/
 structure Serialize (Self : Type _) where
   SizeInst : Size Self
   tls_serialize : forall {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W), Self → W → RustM ((core.result.Result Std.Usize Error) × W)
+  tls_serialize_with_limit : forall {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W), Self → W → Std.Usize → RustM
+    ((core.result.Result Std.Usize Error) × W)
   tls_serialize_detached : Self → RustM (core.result.Result (alloc.vec.Vec
     Std.U8) Error)
 
@@ -64,7 +67,7 @@ structure Serialize (Self : Type _) where
 def write_all.closure (W : Type _) := Unit
 
 /-- Trait declaration: [tls_codec::Deserialize]
-    Source: 'tls_codec/src/lib.rs', lines 347:0-387:1
+    Source: 'tls_codec/src/lib.rs', lines 382:0-422:1
     Visibility: public -/
 structure Deserialize (Self : Type _) where
   SizeInst : Size Self
@@ -82,7 +85,7 @@ def arrays.DeserializeBytesArrayU8LEN.tls_deserialize_bytes._.ensures.closure
   Slice Std.U8
 
 /-- Trait declaration: [tls_codec::DeserializeBytes]
-    Source: 'tls_codec/src/lib.rs', lines 393:0-430:1
+    Source: 'tls_codec/src/lib.rs', lines 428:0-465:1
     Visibility: public -/
 structure DeserializeBytes (Self : Type _) where
   SizeInst : Size Self
@@ -99,60 +102,62 @@ def arrays.DeserializeBytesArrayU8LEN.tls_deserialize_bytes.closure (LEN :
 Unit
 
 /-- Trait declaration: [tls_codec::SerializeBytes]
-    Source: 'tls_codec/src/lib.rs', lines 337:0-342:1
+    Source: 'tls_codec/src/lib.rs', lines 359:0-377:1
     Visibility: public -/
 structure SerializeBytes (Self : Type _) where
   SizeInst : Size Self
   tls_serialize_bytes : Self → RustM (core.result.Result (alloc.vec.Vec
     Std.U8) Error)
+  tls_serialize_bytes_with_limit : Self → Std.Usize → RustM
+    (core.result.Result (alloc.vec.Vec Std.U8) Error)
 
 /-- [tls_codec::_#4::ensures::{closure}]
-    Source: 'tls_codec/src/lib.rs', lines 298:29-298:61 -/
+    Source: 'tls_codec/src/lib.rs', lines 302:29-302:61 -/
 @[reducible]
 def __4.ensures.closure (Self_ : Type _) (W : Type _) := alloc.vec.Vec Std.U8
 
 /-- [tls_codec::_#5::ensures::{closure}::{closure}]
-    Source: 'tls_codec/src/lib.rs', lines 309:23-309:68 -/
+    Source: 'tls_codec/src/lib.rs', lines 337:23-337:68 -/
 @[reducible]
 def __5.ensures.closure.closure (Self_ : Type _) := alloc.vec.Vec Std.U8
 
 /-- [tls_codec::_#5::ensures::{closure}]
-    Source: 'tls_codec/src/lib.rs', lines 308:25-309:69 -/
+    Source: 'tls_codec/src/lib.rs', lines 336:25-337:69 -/
 @[reducible]
 def __5.ensures.closure (Self_ : Type _) := Self_
 
 /-- [tls_codec::_#6::ensures::{closure}]
-    Source: 'tls_codec/src/lib.rs', lines 336:16-336:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 358:16-358:35 -/
 @[reducible]
 def __6.ensures.closure (Self_ : Type _) := Self_
 
 /-- [tls_codec::_#7::ensures::{closure}]
-    Source: 'tls_codec/src/lib.rs', lines 358:25-361:97 -/
+    Source: 'tls_codec/src/lib.rs', lines 393:25-396:97 -/
 def __7.ensures.closure (Self_ : Type _) (R : Type _) := R × R
 
 /-- [tls_codec::_#8::ensures::{closure}]
-    Source: 'tls_codec/src/lib.rs', lines 373:25-373:83 -/
+    Source: 'tls_codec/src/lib.rs', lines 408:25-408:83 -/
 @[reducible]
 def __8.ensures.closure (Self_ : Type _) (T1 : Type _) := T1
 
 /-- [tls_codec::_#9::ensures::{closure}]
-    Source: 'tls_codec/src/lib.rs', lines 403:25-406:79 -/
+    Source: 'tls_codec/src/lib.rs', lines 438:25-441:79 -/
 @[reducible]
 def __9.ensures.closure (Self_ : Type _) := Slice Std.U8
 
 /-- [tls_codec::_#10::ensures::{closure}]
-    Source: 'tls_codec/src/lib.rs', lines 417:25-417:74 -/
+    Source: 'tls_codec/src/lib.rs', lines 452:25-452:74 -/
 @[reducible]
 def __10.ensures.closure (Self_ : Type _) := Slice Std.U8
 
 /-- [tls_codec::U24]
-    Source: 'tls_codec/src/lib.rs', lines 436:0-436:24
+    Source: 'tls_codec/src/lib.rs', lines 471:0-471:24
     Visibility: public -/
 @[reducible]
 def U24 := Array Std.U8 3#usize
 
 /-- [tls_codec::U24OverflowError]
-    Source: 'tls_codec/src/lib.rs', lines 476:0-476:28
+    Source: 'tls_codec/src/lib.rs', lines 511:0-511:28
     Visibility: public -/
 @[reducible]
 def U24OverflowError := Unit

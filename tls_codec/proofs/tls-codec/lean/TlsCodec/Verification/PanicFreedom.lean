@@ -59,6 +59,12 @@ theorem checked_alloc_len.spec.panic_freedom (a : Std.Usize) (b : Std.Usize) :
   ⦃ ⇓ _ => ⌜ True ⌝ ⦄ := by
   mvcgen [checked_alloc_len, checked_capacity, CoreModels.core.num.Usize.saturating_add_spec]
 
+theorem append_checked.spec.panic_freedom (out piece : alloc.vec.Vec Std.U8) :
+  ⦃ ⌜ True ⌝ ⦄
+  append_checked out piece
+  ⦃ ⇓ _ => ⌜ True ⌝ ⦄ :=
+  triple_post_mono (append_checked_flat out piece) fun _ _ => trivial
+
 /-! ### quic_vec (VLBytes, ContentLength, Vec/Slice/Str/String) -/
 
 theorem quic_vec.tls_serialize_bytes_len.spec.panic_freedom (bytes : Slice Std.U8) :

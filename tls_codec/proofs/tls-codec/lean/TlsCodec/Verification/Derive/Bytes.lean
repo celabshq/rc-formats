@@ -6,7 +6,7 @@ points: `derive_size_lawful`, `derive_ser_lawful`, `derive_deser_lawful`, `deriv
 
 Obligations: none in TlsCodec; the downstream projects' derive obligations are one call each.
 Axioms reached: none beyond those of the field specs (CoreModels' `Vec::append` is a
-definition; `vec_append_spec` is a theorem). -/
+definition; `vec_append_spec` and `append_checked_flat` are theorems). -/
 import Aeneas
 import CoreModels
 import Hax
@@ -56,12 +56,13 @@ theorem vec_append_spec_partial {T : Type _} (a b : alloc.vec.Vec T) :
 /-! ## The crate's length helper
 
 The derived `Size` sums go through `tls_codec::len_add` (extracted, its specs theorems), restated
-here in the flat form of the field facts. The derived serializers append with `Vec::append`
-(`vec_append_spec` above). -/
+here in the flat form of the field facts. The derived serializers append with
+`tls_codec::append_checked` (`append_checked_flat`, `Helpers/AppendChecked.lean`), the `std` ones sum the bytes written
+with `tls_codec::checked_len_add` (`checked_len_add_flat` below). -/
 
 /-- `len_add`: total; the exact sum when it fits, `usize::MAX` otherwise (from `len_add_spec` and
-`len_add_spec_sat`, theorems). The saturated case bounds the fields' lengths by the serializer's
-`expected_out` guard, the fit condition of each `Vec::append`. -/
+`len_add_spec_sat`, theorems). The fit condition comes from the `Ok`s of the serializer's
+`append_checked` calls (`AppOk`), which bound the fields' lengths. -/
 theorem len_add_flat (a b : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ len_add a b
     ⦃ ⇓ r => ⌜ (a.val + b.val ≤ Std.Usize.max → r.val = a.val + b.val) ∧
@@ -71,6 +72,30 @@ theorem len_add_flat (a b : Std.Usize) :
   refine ⟨h, fun hs => ?_⟩
   obtain ⟨r', hr', h'⟩ := len_add_spec_sat a b hs
   rw [hr] at hr'; rw [ok.inj hr']; exact h'
+
+/-- "An `Ok v` of `checked_len_add a b` is the sum; an `Err` means it does not fit". -/
+def CkOk (a b : Std.Usize) (r : core.result.Result Std.Usize tls_codec.Error) : Prop :=
+  (∀ v, r = .Ok v → v.val = a.val + b.val) ∧ (∀ e, r = .Err e → Std.Usize.max < a.val + b.val)
+
+@[simp] theorem CkOk_ok (a b v : Std.Usize) : CkOk a b (.Ok v) ↔ v.val = a.val + b.val := by
+  simp [CkOk]
+
+@[simp] theorem CkOk_err (a b : Std.Usize) (e : tls_codec.Error) :
+    CkOk a b (.Err e) ↔ Std.Usize.max < a.val + b.val := by
+  simp [CkOk]
+
+/-- `checked_len_add` (the sums of bytes written by the derived `std` serializers), with the
+`CkOk` fact. -/
+theorem checked_len_add_flat (a b : Std.Usize) :
+    ⦃ ⌜ True ⌝ ⦄ checked_len_add a b ⦃ ⇓ r => ⌜ CkOk a b r ⌝ ⦄ := by
+  rw [checked_len_add_ok]; apply RustM.ok_spec
+  unfold checkedLenAddRes CkOk
+  split
+  · rename_i h
+    refine ⟨fun v hv => ?_, fun e he => by cases he⟩
+    cases hv; exact checkedLenAddVal_val a b h
+  · rename_i h
+    exact ⟨fun v hv => (by cases hv), fun _ _ => (by omega)⟩
 
 /-! ## Field facts from a field type's `Lawful`
 
@@ -394,6 +419,9 @@ def conflictSpecs : Array Lean.Name := #[
   `tls_codec.quic_vec.VLBytes.Insts.CoreCmpPartialEqVLBytes.eq_decide_spec,
   -- pins `len_add`'s result as `lenAddVal a b`; the derive tactics use `len_add_flat` instead
   `tls_codec.len_add_triple,
+  -- pins `checked_len_add`'s result as `checkedLenAddRes a b`; the derive tactics use
+  -- `checked_len_add_flat` instead
+  `tls_codec.checked_len_add_triple,
   `CoreModels.core.Array.Insts.CoreCmpPartialEqArray.eq_spec]
 
 /-- The element kind of `mvcgen`'s lemma list. -/
@@ -410,7 +438,7 @@ def mvArgs (ds : Array MvArg) (ns : Array Lean.Ident) :
     let e ← `(Lean.Parser.Tactic.simpErase| -$(Lean.mkIdent n):ident)
     pure (⟨e.raw⟩ : MvArg)
   let ks ← #[``CoreModels.core.mem.size_of_U8, ``CoreModels.core.mem.size_of_U16,
-      ``len_add_flat].mapM fun n => do
+      ``len_add_flat, ``checked_len_add_flat].mapM fun n => do
     let l ← `(Lean.Parser.Tactic.simpLemma| $(Lean.mkIdent n):term)
     pure (⟨l.raw⟩ : MvArg)
   pure (es ++ ks ++ ds ++ ns)
@@ -440,8 +468,19 @@ macro "derive_vcs" : tactic => `(tactic| (
   all_goals (try (simp only [ExceptConds.fst_false, ExceptConds.snd_false]; simp only [SPred.down_pure]))
   all_goals (try simp only [continue_eq_tryCF] at *)
   all_goals (try subst_vars)
-  all_goals (try simp only [OkLen_ok, OkRem_ok, OkDec_ok, szv_simps] at *)
+  all_goals (try simp only [OkLen_ok, OkRem_ok, OkDec_ok, AppOk_ok, AppOk_err, CkOk_ok, CkOk_err, szv_simps] at *)
   all_goals (try casesm* _ ∧ List.IsSuffix _ _)))
+
+/-- Normalize the `AppOk` facts of the derived serializers' `append_checked` calls: the derived
+code binds each result as a pair and knows only its first component (`r.1 = Ok a`, `a : Unit`),
+so destructure the pairs first, then `AppOk_ok` / `AppOk_err` apply. -/
+macro "derive_app_norm" : tactic => `(tactic| (
+  all_goals (try casesm* (core.result.Result Unit tls_codec.Error × alloc.vec.Vec Std.U8))
+  all_goals (try casesm* Unit)
+  all_goals (try dsimp only at *)
+  all_goals (try subst_vars)
+  all_goals (try simp only [AppOk_ok, AppOk_err] at *)
+  all_goals (try casesm* _ ∧ _)))
 
 open Lean Elab Tactic in
 /-- `scalar_tac`, with its runtime exceptions (e.g. "maximum recursion depth", hit on some goals with
@@ -495,14 +534,14 @@ macro_rules
     let hs ← haves ns ls fun l => `(ser_spec $l)
     let hm ← haves ms ls fun l => `(size_spec (SerializeBytes.Lawful.SizeInstLawful $l))
     let xs ← mvArgs ds.getElems ms
-    let ys ← mvArgs ds.getElems (ns ++ ms ++ #[Lean.mkIdent ``vec_with_capacity_spec,
-      Lean.mkIdent ``vec_append_spec])
+    let ys ← mvArgs ds.getElems (ns ++ ms ++ #[Lean.mkIdent ``append_checked_flat])
     `(tactic| (
       intro x _
       $hs:tactic
       $hm:tactic
       mvcgen [$ys,*]
       derive_vcs
+      derive_app_norm
       all_goals (first
         | (apply ser_post_ok; mvcgen [$xs,*]; derive_vcs; derive_arith; done)
         | (intro h; apply ser_post_of_oklen _ _ _ _ _ _ h; mvcgen [$xs,*]; derive_vcs; derive_arith; done)
@@ -617,8 +656,7 @@ macro_rules
     let hm ← haves ms ls fun l =>
       `(size_spec (SerializeBytes.Lawful.SizeInstLawful (spec.RoundTrip.Lawful.SerializeBytesInstLawful $l)))
     let hk ← haves ks ls fun l => `(dec_spec (spec.RoundTrip.Lawful.DeserializeBytesInstLawful $l))
-    let ys ← mvArgs ds.getElems (ns ++ ms ++ #[Lean.mkIdent ``vec_with_capacity_spec,
-      Lean.mkIdent ``vec_append_spec_partial])
+    let ys ← mvArgs ds.getElems (ns ++ ms ++ #[Lean.mkIdent ``append_checked_flat])
     let zs ← mvArgs es.getElems ks
     `(tactic| (
       refine ⟨$sl, $dl, $el, fun x rest hpre =>
@@ -628,6 +666,7 @@ macro_rules
       $hk:tactic
       mvcgen [$ys,*]
       derive_vcs
+      derive_app_norm
       all_goals (try simp only [OkDec_ok] at *)
       all_goals (first
         | (intro _; simp [PostCond.mayThrow, PostCond.ok]; done)
@@ -655,8 +694,7 @@ macro_rules
           (spec.RoundTrip.Lawful.SerializeBytesInstLawful (spec.NonEmpty.Lawful.RoundTripInstLawful $l))))
       else `(size_spec (SerializeBytes.Lawful.SizeInstLawful $l))
     let hp ← haves ps szs pure
-    let ys ← mvArgs ds.getElems (ns ++ ms ++ ps ++ #[Lean.mkIdent ``vec_with_capacity_spec,
-      Lean.mkIdent ``vec_append_spec_partial])
+    let ys ← mvArgs ds.getElems (ns ++ ms ++ ps ++ #[Lean.mkIdent ``append_checked_flat])
     `(tactic| (
       refine ne_of_pos _ $rl (fun _ => rfl) fun x => ?_
       $hn:tactic
@@ -664,6 +702,7 @@ macro_rules
       $hp:tactic
       mvcgen [$ys,*]
       derive_vcs
+      derive_app_norm
       all_goals (try simp only [OkLenPos_ok] at *)
       all_goals (try casesm* _ ∧ _)
       all_goals (first

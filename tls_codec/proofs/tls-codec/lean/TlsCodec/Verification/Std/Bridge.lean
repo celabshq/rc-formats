@@ -273,16 +273,16 @@ theorem Serialize.tls_serialize_detached.default_spec {T : Type _} (SI : Seriali
     mvcgen [hsz, checked_capacity, CoreModels.alloc.vec.Vec.with_capacity,
       CoreModels.alloc.vec.Vec.new, rust_primitives.sequence.seq_empty, hr]
     all_goals try_vcs
-    · intro _; exact Serialize.tls_serialize_detached.post_err SI x _
-    · rename_i _ _ _ _ _ _ _ _ _ heq hne _ _ _ _ _ _ _
-      simp [heq] at hne
-    · rename_i _ _ _ _ _ v _ hv _ _ _ _
-      obtain ⟨b, rfl, -, hw⟩ := key v (continue_eq_tryCF.mp hv)
-      exact Serialize.tls_serialize_detached.post_ok SI x b w' he hw
-    · rename_i _ _ _ _ _ v _ hv l hne hl _ _ _
-      obtain ⟨b, -, hvb, hw⟩ := key v (continue_eq_tryCF.mp hv)
-      exact hne (by rw [hvb, hl]; apply UScalar.eq_of_val_eq; simp [Slice.len_val, Slice.length, hw])
-    · intro _; exact Serialize.tls_serialize_detached.post_err SI x _
+    -- `Err`s: of `tls_serialize`, or a written count that differs from the buffer's length
+    all_goals (first
+      | (intro _; exact Serialize.tls_serialize_detached.post_err SI x _)
+      | exact Serialize.tls_serialize_detached.post_err SI x _
+      | skip)
+    -- `Ok buffer`: `tls_serialize` returned `Ok`, so the buffer holds the encoding
+    obtain ⟨v, hv⟩ : ∃ v, core.ops.control_flow.ControlFlow.Continue v = tryCF res :=
+      ⟨_, by assumption⟩
+    obtain ⟨b, rfl, -, hw⟩ := key v (continue_eq_tryCF.mp hv)
+    exact Serialize.tls_serialize_detached.post_ok SI x b w' he hw
   · unfold Serialize.tls_serialize_detached.default
     mvcgen [hsz, checked_capacity]
     all_goals try_vcs

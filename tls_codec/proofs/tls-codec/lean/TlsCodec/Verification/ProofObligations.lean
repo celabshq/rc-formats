@@ -158,6 +158,13 @@ theorem checked_alloc_len.spec.proof (a : Std.Usize) (b : Std.Usize) :
   unfold checked_alloc_len.spec
   pf_fc_combine checked_alloc_len.spec.panic_freedom checked_alloc_len.spec.functional_correctness
 
+theorem append_checked.spec.proof
+  (out : alloc.vec.Vec Std.U8) (piece : alloc.vec.Vec Std.U8) :
+  append_checked.spec out piece
+  := by
+  unfold append_checked.spec
+  pf_fc_combine append_checked.spec.panic_freedom append_checked.spec.functional_correctness
+
 /-! ### quic_vec (VLBytes, ContentLength, Vec/Slice/Str/String) -/
 
 theorem quic_vec.tls_serialize_bytes_len.spec.proof (bytes : Slice Std.U8) :

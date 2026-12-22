@@ -32,7 +32,7 @@ noncomputable section
 namespace tls_codec
 
 /-- [tls_codec::checked_capacity]:
-    Source: 'tls_codec/src/lib.rs', lines 251:0-256:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 255:0-260:1 -/
 def checked_capacity
   (len : Std.Usize) : RustM (core.result.Result Std.Usize Error) := do
   let i ← lift (IScalar.hcast .Usize core.num.Isize.MAX)
@@ -41,7 +41,7 @@ def checked_capacity
   else ok (core.result.Result.Ok len)
 
 /-- [tls_codec::Serialize::tls_serialize_detached]:
-    Source: 'tls_codec/src/lib.rs', lines 310:4-329:5
+    Source: 'tls_codec/src/lib.rs', lines 338:4-351:5
     Visibility: public -/
 @[trait_default]
 def Serialize.tls_serialize_detached.default
@@ -60,41 +60,14 @@ def Serialize.tls_serialize_detached.default
     let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
     match cf1 with
     | core.ops.control_flow.ControlFlow.Continue val1 =>
-      let right_val ← alloc.vec.Vec.len buffer1
-      if val1 = right_val
+      let i1 ← alloc.vec.Vec.len buffer1
+      if val1 != i1
       then
-        if val1 != right_val
-        then
-          let a ←
-            core.fmt.rt.Argument.new_display core.Usize.Insts.CoreFmtDisplay
-              val1
-          let a1 ←
-            core.fmt.rt.Argument.new_display core.Usize.Insts.CoreFmtDisplay
-              right_val
-          let a2 ←
-            core.fmt.Arguments.new
-              (Array.make 67#usize [
-                14#u8, 69#u8, 120#u8, 112#u8, 101#u8, 99#u8, 116#u8, 101#u8,
-                100#u8, 32#u8, 116#u8, 104#u8, 97#u8, 116#u8, 32#u8, 192#u8,
-                41#u8, 32#u8, 98#u8, 121#u8, 116#u8, 101#u8, 115#u8, 32#u8,
-                119#u8, 101#u8, 114#u8, 101#u8, 32#u8, 119#u8, 114#u8, 105#u8,
-                116#u8, 116#u8, 101#u8, 110#u8, 32#u8, 98#u8, 117#u8, 116#u8,
-                32#u8, 116#u8, 104#u8, 101#u8, 32#u8, 111#u8, 117#u8, 116#u8,
-                112#u8, 117#u8, 116#u8, 32#u8, 104#u8, 111#u8, 108#u8, 100#u8,
-                115#u8, 32#u8, 192#u8, 6#u8, 32#u8, 98#u8, 121#u8, 116#u8,
-                101#u8, 115#u8, 0#u8
-                ]) (Array.make 2#usize [ a, a1 ])
-          let s ← alloc.fmt.format a2
-          let s1 ← core.hint.must_use s
-          ok (core.result.Result.Err (Error.EncodingError s1))
-        else ok (core.result.Result.Ok buffer1)
-      else
         let a ←
           core.fmt.rt.Argument.new_display core.Usize.Insts.CoreFmtDisplay val1
         let a1 ←
-          core.fmt.rt.Argument.new_display core.Usize.Insts.CoreFmtDisplay
-            right_val
-        let _ ←
+          core.fmt.rt.Argument.new_display core.Usize.Insts.CoreFmtDisplay i1
+        let a2 ←
           core.fmt.Arguments.new
             (Array.make 67#usize [
               14#u8, 69#u8, 120#u8, 112#u8, 101#u8, 99#u8, 116#u8, 101#u8,
@@ -107,13 +80,31 @@ def Serialize.tls_serialize_detached.default
               115#u8, 32#u8, 192#u8, 6#u8, 32#u8, 98#u8, 121#u8, 116#u8,
               101#u8, 115#u8, 0#u8
               ]) (Array.make 2#usize [ a, a1 ])
-        fail panic
+        let s ← alloc.fmt.format a2
+        let s1 ← core.hint.must_use s
+        ok (core.result.Result.Err (Error.EncodingError s1))
+      else ok (core.result.Result.Ok buffer1)
     | core.ops.control_flow.ControlFlow.Break residual =>
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
         (alloc.vec.Vec Std.U8) (core.convert.From.Blanket Error) residual
   | core.ops.control_flow.ControlFlow.Break residual =>
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
       (alloc.vec.Vec Std.U8) (core.convert.From.Blanket Error) residual
+
+/-- [tls_codec::Serialize::tls_serialize_with_limit]:
+    Source: 'tls_codec/src/lib.rs', lines 322:4-331:5
+    Visibility: public -/
+@[trait_default]
+def Serialize.tls_serialize_with_limit.default
+  {Self : Type _} {W : Type _} (SerializeInst : Serialize Self)
+  (coreiowriteWriteInst : core.io.write.Write W) (self : Self) (writer : W)
+  (max_len : Std.Usize) :
+  RustM ((core.result.Result Std.Usize Error) × W)
+  := do
+  let i ← SerializeInst.SizeInst.tls_serialized_len self
+  if i > max_len
+  then ok (core.result.Result.Err Error.InvalidVectorLength, writer)
+  else SerializeInst.tls_serialize coreiowriteWriteInst self writer
 
 /-- [tls_codec::arrays::{impl tls_codec::Size for [u8; LEN]}::tls_serialized_len]:
     Source: 'tls_codec/src/arrays.rs', lines 59:4-61:5
@@ -205,12 +196,15 @@ impl_def ArrayU8LEN.Insts.Tls_codecSerialize (LEN : Std.Usize) : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => ArrayU8LEN.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (ArrayU8LEN.Insts.Tls_codecSerialize LEN) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (ArrayU8LEN.Insts.Tls_codecSerialize LEN)
 }
 
 /-- [tls_codec::Deserialize::tls_deserialize_exact]:
-    Source: 'tls_codec/src/lib.rs', lines 374:4-386:5
+    Source: 'tls_codec/src/lib.rs', lines 409:4-421:5
     Visibility: public -/
 @[trait_default]
 def Deserialize.tls_deserialize_exact.default
@@ -970,7 +964,7 @@ def
 }
 
 /-- [tls_codec::DeserializeBytes::tls_deserialize_exact_bytes]:
-    Source: 'tls_codec/src/lib.rs', lines 418:4-429:5
+    Source: 'tls_codec/src/lib.rs', lines 453:4-464:5
     Visibility: public -/
 @[trait_default]
 def DeserializeBytes.tls_deserialize_exact_bytes.default
@@ -1066,6 +1060,20 @@ impl_def ArrayU8LEN.Insts.Tls_codecDeserializeBytes (LEN : Std.Usize) :
     (ArrayU8LEN.Insts.Tls_codecDeserializeBytes LEN)
 }
 
+/-- [tls_codec::SerializeBytes::tls_serialize_bytes_with_limit]:
+    Source: 'tls_codec/src/lib.rs', lines 371:4-376:5
+    Visibility: public -/
+@[trait_default]
+def SerializeBytes.tls_serialize_bytes_with_limit.default
+  {Self : Type _} (SerializeBytesInst : SerializeBytes Self) (self : Self)
+  (max_len : Std.Usize) :
+  RustM (core.result.Result (alloc.vec.Vec Std.U8) Error)
+  := do
+  let i ← SerializeBytesInst.SizeInst.tls_serialized_len self
+  if i > max_len
+  then ok (core.result.Result.Err Error.InvalidVectorLength)
+  else SerializeBytesInst.tls_serialize_bytes self
+
 /-- [tls_codec::arrays::{impl tls_codec::SerializeBytes for [u8; LEN]}::tls_serialize_bytes]:
     Source: 'tls_codec/src/arrays.rs', lines 52:4-54:5
     Visibility: public -/
@@ -1080,11 +1088,14 @@ def ArrayU8LEN.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::arrays::{impl tls_codec::SerializeBytes for [u8; LEN]}]
     Source: 'tls_codec/src/arrays.rs', lines 51:0-55:1 -/
 @[reducible]
-def ArrayU8LEN.Insts.Tls_codecSerializeBytes (LEN : Std.Usize) : SerializeBytes
-  (Array Std.U8 LEN) := {
+impl_def ArrayU8LEN.Insts.Tls_codecSerializeBytes (LEN : Std.Usize) :
+  SerializeBytes (Array Std.U8 LEN) := {
   SizeInst := ArrayU8LEN.Insts.Tls_codecSize LEN
   tls_serialize_bytes :=
     ArrayU8LEN.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    (ArrayU8LEN.Insts.Tls_codecSerializeBytes LEN)
 }
 
 /-- Trait implementation: [tls_codec::{impl core::fmt::Debug for tls_codec::Error}]
@@ -1206,7 +1217,8 @@ def len_add (a : Std.Usize) (b : Std.Usize) : RustM Std.Usize := do
   core.num.Usize.saturating_add a b
 
 /-- [tls_codec::checked_len_add]:
-    Source: 'tls_codec/src/lib.rs', lines 214:0-216:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 218:0-220:1
+    Visibility: public -/
 def checked_len_add
   (a : Std.Usize) (b : Std.Usize) :
   RustM (core.result.Result Std.Usize Error)
@@ -1215,7 +1227,7 @@ def checked_len_add
   core.option.Option.ok_or o Error.InvalidVectorLength
 
 /-- [tls_codec::checked_content_length]: loop body 0:
-    Source: 'tls_codec/src/lib.rs', lines 1:0-236:5 -/
+    Source: 'tls_codec/src/lib.rs', lines 1:0-240:5 -/
 @[rust_loop_body]
 def checked_content_length_loop.body
   {T : Type _} (SizeInst : Size T) (elements : Slice T) (sum : Std.Usize)
@@ -1236,7 +1248,7 @@ def checked_content_length_loop.body
   else ok (done (sum, core.option.Option.None))
 
 /-- [tls_codec::checked_content_length]: loop 0:
-    Source: 'tls_codec/src/lib.rs', lines 1:0-236:5 -/
+    Source: 'tls_codec/src/lib.rs', lines 1:0-240:5 -/
 @[rust_loop]
 def checked_content_length_loop
   {T : Type _} (SizeInst : Size T) (elements : Slice T) (sum : Std.Usize)
@@ -1249,7 +1261,7 @@ def checked_content_length_loop
     (sum, i)
 
 /-- [tls_codec::checked_content_length]:
-    Source: 'tls_codec/src/lib.rs', lines 223:0-241:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 227:0-245:1 -/
 def checked_content_length
   {T : Type _} (SizeInst : Size T) (elements : Slice T) :
   RustM (core.result.Result Std.Usize Error)
@@ -1261,7 +1273,7 @@ def checked_content_length
   | core.option.Option.Some e => ok (core.result.Result.Err e)
 
 /-- [tls_codec::checked_alloc_len]:
-    Source: 'tls_codec/src/lib.rs', lines 270:0-272:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 274:0-276:1 -/
 def checked_alloc_len
   (a : Std.Usize) (b : Std.Usize) :
   RustM (core.result.Result Std.Usize Error)
@@ -1289,7 +1301,7 @@ def spec.io.encode
       (alloc.vec.Vec Std.U8) (core.convert.From.Blanket Error) residual
 
 /-- [tls_codec::_#4::ensures::{impl core::ops::function::FnOnce<(usize,), bool> for tls_codec::_#4::ensures::{closure}<'_0, Self_, W>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 298:29-298:61 -/
+    Source: 'tls_codec/src/lib.rs', lines 302:29-302:61 -/
 def __4.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {Self_ : Type _} {W : Type _} (coreiowriteWriteInst : core.io.write.Write W)
   (SizeInst : Size Self_) (SerializeInst : Serialize Self_)
@@ -1300,7 +1312,7 @@ def __4.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   ok (tupled_args = i)
 
 /-- Trait implementation: [tls_codec::_#4::ensures::{impl core::ops::function::FnOnce<(usize,), bool> for tls_codec::_#4::ensures::{closure}<'_0, Self_, W>}]
-    Source: 'tls_codec/src/lib.rs', lines 298:29-298:61 -/
+    Source: 'tls_codec/src/lib.rs', lines 302:29-302:61 -/
 @[reducible]
 def __4.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {Self_ :
   Type _} {W : Type _} (coreiowriteWriteInst : core.io.write.Write W) (SizeInst
@@ -1312,7 +1324,7 @@ def __4.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {Self_ :
 }
 
 /-- [tls_codec::_#5::ensures::{closure}::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#5::ensures::{closure}::{closure}<'_0, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 309:23-309:68 -/
+    Source: 'tls_codec/src/lib.rs', lines 337:23-337:68 -/
 def
   __5.ensures.closure.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_)
@@ -1326,7 +1338,7 @@ def
     s1
 
 /-- Trait implementation: [tls_codec::_#5::ensures::{closure}::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#5::ensures::{closure}::{closure}<'_0, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 309:23-309:68 -/
+    Source: 'tls_codec/src/lib.rs', lines 337:23-337:68 -/
 @[reducible]
 def __5.ensures.closure.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_) :
@@ -1338,7 +1350,7 @@ def __5.ensures.closure.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool
 }
 
 /-- [tls_codec::_#5::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#5::ensures::{closure}<'_0, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 308:25-309:69 -/
+    Source: 'tls_codec/src/lib.rs', lines 336:25-337:69 -/
 def __5.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_)
   (c : __5.ensures.closure Self_) (tupled_args : alloc.vec.Vec Std.U8) :
@@ -1350,7 +1362,7 @@ def __5.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
     SizeInst SerializeInst) r tupled_args
 
 /-- Trait implementation: [tls_codec::_#5::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#5::ensures::{closure}<'_0, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 308:25-309:69 -/
+    Source: 'tls_codec/src/lib.rs', lines 336:25-337:69 -/
 @[reducible]
 def __5.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool {Self_ :
   Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_) :
@@ -1362,7 +1374,7 @@ def __5.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool {Self_ :
 }
 
 /-- [tls_codec::_#6::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#6::ensures::{closure}<'_0, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 336:16-336:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 358:16-358:35 -/
 def __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeBytesInst : SerializeBytes
   Self_) (c : __6.ensures.closure Self_) (tupled_args : alloc.vec.Vec Std.U8) :
@@ -1373,7 +1385,7 @@ def __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
   ok (i = i1)
 
 /-- Trait implementation: [tls_codec::_#6::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#6::ensures::{closure}<'_0, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 336:16-336:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 358:16-358:35 -/
 @[reducible]
 def __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool {Self_ :
   Type _} (SizeInst : Size Self_) (SerializeBytesInst : SerializeBytes Self_) :
@@ -1385,7 +1397,7 @@ def __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool {Self_ :
 }
 
 /-- [tls_codec::_#7::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#7::ensures::{closure}<'_0, '_1, Self_, R>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 358:25-361:97 -/
+    Source: 'tls_codec/src/lib.rs', lines 393:25-396:97 -/
 def __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   {Self_ : Type _} {R : Type _} (allocioreadReadInst : alloc.io.read.Read R)
   (SizeInst : Size Self_) (DeserializeInst : Deserialize Self_)
@@ -1406,7 +1418,7 @@ def __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   else ok false
 
 /-- Trait implementation: [tls_codec::_#7::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#7::ensures::{closure}<'_0, '_1, Self_, R>}]
-    Source: 'tls_codec/src/lib.rs', lines 358:25-361:97 -/
+    Source: 'tls_codec/src/lib.rs', lines 393:25-396:97 -/
 @[reducible]
 def __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
   Type _} {R : Type _} (allocioreadReadInst : alloc.io.read.Read R) (SizeInst :
@@ -1418,7 +1430,7 @@ def __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
 }
 
 /-- [tls_codec::_#8::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#8::ensures::{closure}<'_0, Self_, T1>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 373:25-373:83 -/
+    Source: 'tls_codec/src/lib.rs', lines 408:25-408:83 -/
 def __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   {Self_ : Type _} {T1 : Type _} (SizeInst : Size Self_) (DeserializeInst :
   Deserialize Self_) (coreconvertAsRefT1SliceU8Inst : core.convert.AsRef T1
@@ -1431,7 +1443,7 @@ def __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   ok (i = i1)
 
 /-- Trait implementation: [tls_codec::_#8::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#8::ensures::{closure}<'_0, Self_, T1>}]
-    Source: 'tls_codec/src/lib.rs', lines 373:25-373:83 -/
+    Source: 'tls_codec/src/lib.rs', lines 408:25-408:83 -/
 @[reducible]
 def __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
   Type _} {T1 : Type _} (SizeInst : Size Self_) (DeserializeInst : Deserialize
@@ -1443,7 +1455,7 @@ def __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
 }
 
 /-- [tls_codec::_#9::ensures::{impl core::ops::function::FnOnce<((Self_, &'_0 [u8]),), bool> for tls_codec::_#9::ensures::{closure}<'_0, '_1, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 403:25-406:79 -/
+    Source: 'tls_codec/src/lib.rs', lines 438:25-441:79 -/
 def
   __9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (DeserializeBytesInst :
@@ -1467,7 +1479,7 @@ def
   else ok false
 
 /-- Trait implementation: [tls_codec::_#9::ensures::{impl core::ops::function::FnOnce<((Self_, &'_0 [u8]),), bool> for tls_codec::_#9::ensures::{closure}<'_0, '_1, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 403:25-406:79 -/
+    Source: 'tls_codec/src/lib.rs', lines 438:25-441:79 -/
 @[reducible]
 def
   __9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool
@@ -1480,7 +1492,7 @@ def
 }
 
 /-- [tls_codec::_#10::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#10::ensures::{closure}<'_0, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 417:25-417:74 -/
+    Source: 'tls_codec/src/lib.rs', lines 452:25-452:74 -/
 def __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (DeserializeBytesInst :
   DeserializeBytes Self_) (c : __10.ensures.closure Self_)
@@ -1492,7 +1504,7 @@ def __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   ok (i = i1)
 
 /-- Trait implementation: [tls_codec::_#10::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#10::ensures::{closure}<'_0, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 417:25-417:74 -/
+    Source: 'tls_codec/src/lib.rs', lines 452:25-452:74 -/
 @[reducible]
 def __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
   Type _} (SizeInst : Size Self_) (DeserializeBytesInst : DeserializeBytes
@@ -1504,13 +1516,13 @@ def __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
 }
 
 /-- [tls_codec::{impl core::clone::Clone for tls_codec::U24}::clone]:
-    Source: 'tls_codec/src/lib.rs', lines 435:15-435:20
+    Source: 'tls_codec/src/lib.rs', lines 470:15-470:20
     Visibility: public -/
 def U24.Insts.CoreCloneClone.clone (self : U24) : RustM U24 := do
   ok self
 
 /-- Trait implementation: [tls_codec::{impl core::clone::Clone for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 435:15-435:20 -/
+    Source: 'tls_codec/src/lib.rs', lines 470:15-470:20 -/
 @[reducible]
 impl_def U24.Insts.CoreCloneClone : core.clone.Clone U24 := {
   clone := U24.Insts.CoreCloneClone.clone
@@ -1518,21 +1530,21 @@ impl_def U24.Insts.CoreCloneClone : core.clone.Clone U24 := {
 }
 
 /-- Trait implementation: [tls_codec::{impl core::marker::Copy for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 435:9-435:13 -/
+    Source: 'tls_codec/src/lib.rs', lines 470:9-470:13 -/
 @[reducible]
 def U24.Insts.CoreMarkerCopy : core.marker.Copy U24 := {
   cloneCloneInst := U24.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tls_codec::{impl core::fmt::Debug for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 435:22-435:27 -/
+    Source: 'tls_codec/src/lib.rs', lines 470:22-470:27 -/
 @[reducible]
 def U24.Insts.CoreFmtDebug : core.fmt.Debug U24 := {
   fmt := U24.Insts.CoreFmtDebug.fmt
 }
 
 /-- [tls_codec::{impl core::default::Default for tls_codec::U24}::default]:
-    Source: 'tls_codec/src/lib.rs', lines 435:29-435:36
+    Source: 'tls_codec/src/lib.rs', lines 470:29-470:36
     Visibility: public -/
 def U24.Insts.CoreDefaultDefault.default : RustM U24 := do
   let a ←
@@ -1541,21 +1553,21 @@ def U24.Insts.CoreDefaultDefault.default : RustM U24 := do
   ok a
 
 /-- Trait implementation: [tls_codec::{impl core::default::Default for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 435:29-435:36 -/
+    Source: 'tls_codec/src/lib.rs', lines 470:29-470:36 -/
 @[reducible]
 def U24.Insts.CoreDefaultDefault : core.default.Default U24 := {
   default := U24.Insts.CoreDefaultDefault.default
 }
 
 /-- Trait implementation: [tls_codec::{impl core::marker::StructuralPartialEq for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 435:38-435:47 -/
+    Source: 'tls_codec/src/lib.rs', lines 470:38-470:47 -/
 @[reducible]
 def U24.Insts.CoreMarkerStructuralPartialEq : core.marker.StructuralPartialEq
   U24 := {
 }
 
 /-- [tls_codec::{impl core::cmp::PartialEq<tls_codec::U24> for tls_codec::U24}::eq]:
-    Source: 'tls_codec/src/lib.rs', lines 435:38-435:47
+    Source: 'tls_codec/src/lib.rs', lines 470:38-470:47
     Visibility: public -/
 def U24.Insts.CoreCmpPartialEqU24.eq
   (self : U24) (other : U24) : RustM Bool := do
@@ -1563,7 +1575,7 @@ def U24.Insts.CoreCmpPartialEqU24.eq
     self other
 
 /-- Trait implementation: [tls_codec::{impl core::cmp::PartialEq<tls_codec::U24> for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 435:38-435:47 -/
+    Source: 'tls_codec/src/lib.rs', lines 470:38-470:47 -/
 @[reducible]
 impl_def U24.Insts.CoreCmpPartialEqU24 : core.cmp.PartialEq U24 U24 := {
   eq := U24.Insts.CoreCmpPartialEqU24.eq
@@ -1571,26 +1583,26 @@ impl_def U24.Insts.CoreCmpPartialEqU24 : core.cmp.PartialEq U24 U24 := {
 }
 
 /-- Trait implementation: [tls_codec::{impl core::cmp::Eq for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 435:49-435:51 -/
+    Source: 'tls_codec/src/lib.rs', lines 470:49-470:51 -/
 @[reducible]
 def U24.Insts.CoreCmpEq : core.cmp.Eq U24 := {
   PartialEqInst := U24.Insts.CoreCmpPartialEqU24
 }
 
 /-- [tls_codec::{tls_codec::U24}::to_be_bytes]:
-    Source: 'tls_codec/src/lib.rs', lines 454:4-456:5
+    Source: 'tls_codec/src/lib.rs', lines 489:4-491:5
     Visibility: public -/
 def U24.to_be_bytes (self : U24) : RustM (Array Std.U8 3#usize) := do
   ok self
 
 /-- [tls_codec::{tls_codec::U24}::from_be_bytes]:
-    Source: 'tls_codec/src/lib.rs', lines 448:4-450:5
+    Source: 'tls_codec/src/lib.rs', lines 483:4-485:5
     Visibility: public -/
 def U24.from_be_bytes (bytes : Array Std.U8 3#usize) : RustM U24 := do
   ok bytes
 
 /-- [tls_codec::{tls_codec::U24}::MAX]
-    Source: 'tls_codec/src/lib.rs', lines 441:4-441:43
+    Source: 'tls_codec/src/lib.rs', lines 476:4-476:43
     Visibility: public -/
 @[global_simps, irreducible]
 def U24.MAX : RustM U24 := do
@@ -1598,7 +1610,7 @@ def U24.MAX : RustM U24 := do
   ok a
 
 /-- [tls_codec::{tls_codec::U24}::MIN]
-    Source: 'tls_codec/src/lib.rs', lines 444:4-444:41
+    Source: 'tls_codec/src/lib.rs', lines 479:4-479:41
     Visibility: public -/
 @[global_simps, irreducible]
 def U24.MIN : RustM U24 := do
@@ -1606,12 +1618,12 @@ def U24.MIN : RustM U24 := do
   ok a
 
 /-- [tls_codec::{impl core::convert::From<tls_codec::U24> for usize}::from::LEN]
-    Source: 'tls_codec/src/lib.rs', lines 467:8-467:57 -/
+    Source: 'tls_codec/src/lib.rs', lines 502:8-502:57 -/
 @[global_simps, irreducible]
 def FromUsizeU24.from.LEN : RustM Std.Usize := core.mem.size_of Std.Usize
 
 /-- [tls_codec::{impl core::convert::From<tls_codec::U24> for usize}::from]:
-    Source: 'tls_codec/src/lib.rs', lines 466:4-471:5
+    Source: 'tls_codec/src/lib.rs', lines 501:4-506:5
     Visibility: public -/
 def Usize.Insts.CoreConvertFromU24.from (value : U24) : RustM Std.Usize := do
   let usize_bytes ←
@@ -1629,28 +1641,28 @@ def Usize.Insts.CoreConvertFromU24.from (value : U24) : RustM Std.Usize := do
   core.num.Usize.from_be_bytes usize_bytes1
 
 /-- Trait implementation: [tls_codec::{impl core::convert::From<tls_codec::U24> for usize}]
-    Source: 'tls_codec/src/lib.rs', lines 460:0-472:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 495:0-507:1 -/
 @[reducible]
 def Usize.Insts.CoreConvertFromU24 : core.convert.From Std.Usize U24 := {
   «from» := Usize.Insts.CoreConvertFromU24.from
 }
 
 /-- Trait implementation: [tls_codec::{impl core::fmt::Debug for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 475:9-475:14 -/
+    Source: 'tls_codec/src/lib.rs', lines 510:9-510:14 -/
 @[reducible]
 def U24OverflowError.Insts.CoreFmtDebug : core.fmt.Debug U24OverflowError := {
   fmt := U24OverflowError.Insts.CoreFmtDebug.fmt
 }
 
 /-- [tls_codec::{impl core::clone::Clone for tls_codec::U24OverflowError}::clone]:
-    Source: 'tls_codec/src/lib.rs', lines 475:16-475:21
+    Source: 'tls_codec/src/lib.rs', lines 510:16-510:21
     Visibility: public -/
 def U24OverflowError.Insts.CoreCloneClone.clone
   (self : U24OverflowError) : RustM U24OverflowError := do
   ok self
 
 /-- Trait implementation: [tls_codec::{impl core::clone::Clone for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 475:16-475:21 -/
+    Source: 'tls_codec/src/lib.rs', lines 510:16-510:21 -/
 @[reducible]
 impl_def U24OverflowError.Insts.CoreCloneClone : core.clone.Clone
   U24OverflowError := {
@@ -1660,7 +1672,7 @@ impl_def U24OverflowError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [tls_codec::{impl core::marker::Copy for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 475:23-475:27 -/
+    Source: 'tls_codec/src/lib.rs', lines 510:23-510:27 -/
 @[reducible]
 def U24OverflowError.Insts.CoreMarkerCopy : core.marker.Copy U24OverflowError
   := {
@@ -1668,21 +1680,21 @@ def U24OverflowError.Insts.CoreMarkerCopy : core.marker.Copy U24OverflowError
 }
 
 /-- Trait implementation: [tls_codec::{impl core::marker::StructuralPartialEq for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 475:29-475:38 -/
+    Source: 'tls_codec/src/lib.rs', lines 510:29-510:38 -/
 @[reducible]
 def U24OverflowError.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq U24OverflowError := {
 }
 
 /-- [tls_codec::{impl core::cmp::PartialEq<tls_codec::U24OverflowError> for tls_codec::U24OverflowError}::eq]:
-    Source: 'tls_codec/src/lib.rs', lines 475:29-475:38
+    Source: 'tls_codec/src/lib.rs', lines 510:29-510:38
     Visibility: public -/
 def U24OverflowError.Insts.CoreCmpPartialEqU24OverflowError.eq
   (self : U24OverflowError) (other : U24OverflowError) : RustM Bool := do
   ok true
 
 /-- Trait implementation: [tls_codec::{impl core::cmp::PartialEq<tls_codec::U24OverflowError> for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 475:29-475:38 -/
+    Source: 'tls_codec/src/lib.rs', lines 510:29-510:38 -/
 @[reducible]
 impl_def U24OverflowError.Insts.CoreCmpPartialEqU24OverflowError :
   core.cmp.PartialEq U24OverflowError U24OverflowError := {
@@ -1692,14 +1704,14 @@ impl_def U24OverflowError.Insts.CoreCmpPartialEqU24OverflowError :
 }
 
 /-- Trait implementation: [tls_codec::{impl core::cmp::Eq for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 475:40-475:42 -/
+    Source: 'tls_codec/src/lib.rs', lines 510:40-510:42 -/
 @[reducible]
 def U24OverflowError.Insts.CoreCmpEq : core.cmp.Eq U24OverflowError := {
   PartialEqInst := U24OverflowError.Insts.CoreCmpPartialEqU24OverflowError
 }
 
 /-- Trait implementation: [tls_codec::{impl core::fmt::Display for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 478:0-482:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 513:0-517:1 -/
 @[reducible]
 def U24OverflowError.Insts.CoreFmtDisplay : core.fmt.Display U24OverflowError
   := {
@@ -1707,7 +1719,7 @@ def U24OverflowError.Insts.CoreFmtDisplay : core.fmt.Display U24OverflowError
 }
 
 /-- Trait implementation: [tls_codec::{impl core::error::Error for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 484:0-484:47 -/
+    Source: 'tls_codec/src/lib.rs', lines 519:0-519:47 -/
 @[reducible]
 def U24OverflowError.Insts.CoreErrorError : core.error.Error U24OverflowError
   := {
@@ -1716,7 +1728,7 @@ def U24OverflowError.Insts.CoreErrorError : core.error.Error U24OverflowError
 }
 
 /-- [tls_codec::{impl core::convert::TryFrom<usize, tls_codec::U24OverflowError> for tls_codec::U24}::try_from]:
-    Source: 'tls_codec/src/lib.rs', lines 496:4-501:5
+    Source: 'tls_codec/src/lib.rs', lines 531:4-536:5
     Visibility: public -/
 def U24.Insts.CoreConvertTryFromUsizeU24OverflowError.try_from
   (value : Std.Usize) : RustM (core.result.Result U24 U24OverflowError) := do
@@ -1733,12 +1745,42 @@ def U24.Insts.CoreConvertTryFromUsizeU24OverflowError.try_from
     ok (core.result.Result.Ok (Array.make 3#usize [ i3, i5, i6 ]))
 
 /-- Trait implementation: [tls_codec::{impl core::convert::TryFrom<usize, tls_codec::U24OverflowError> for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 488:0-502:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 523:0-537:1 -/
 @[reducible]
 def U24.Insts.CoreConvertTryFromUsizeU24OverflowError : core.convert.TryFrom
   U24 Std.Usize U24OverflowError := {
   try_from := U24.Insts.CoreConvertTryFromUsizeU24OverflowError.try_from
 }
+
+/-- [tls_codec::append_checked]:
+    Source: 'tls_codec/src/lib.rs', lines 562:0-566:1
+    Visibility: public -/
+def append_checked
+  (out : alloc.vec.Vec Std.U8) (piece : alloc.vec.Vec Std.U8) :
+  RustM ((core.result.Result Unit Error) × (alloc.vec.Vec Std.U8))
+  := do
+  let i ← alloc.vec.Vec.len out
+  let i1 ← alloc.vec.Vec.len piece
+  let r ← checked_len_add i i1
+  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    let r1 ← checked_capacity val
+    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+    match cf1 with
+    | core.ops.control_flow.ControlFlow.Continue _ =>
+      let (out1, _) ← alloc.vec.Vec.append out piece
+      ok (core.result.Result.Ok (), out1)
+    | core.ops.control_flow.ControlFlow.Break residual =>
+      let r2 ←
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+          Unit (core.convert.From.Blanket Error) residual
+      ok (r2, out)
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    let r1 ←
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
+        Unit (core.convert.From.Blanket Error) residual
+    ok (r1, out)
 
 /-- [tls_codec::primitives::{impl tls_codec::Size for core::option::Option<T>}::tls_serialized_len]:
     Source: 'tls_codec/src/primitives.rs', lines 15:4-23:5
@@ -1855,6 +1897,10 @@ impl_def core.option.Option.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => core.option.Option.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (core.option.Option.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (core.option.Option.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -2001,7 +2047,7 @@ def core.option.Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for core::option::Option<T>}]
     Source: 'tls_codec/src/primitives.rs', lines 50:0-70:1 -/
 @[reducible]
-def core.option.Option.Insts.Tls_codecSerializeBytes {T : Type _}
+impl_def core.option.Option.Insts.Tls_codecSerializeBytes {T : Type _}
   (SerializeBytesInst : SerializeBytes T) : SerializeBytes (core.option.Option
   T) := {
   SizeInst := core.option.Option.Insts.Tls_codecSize
@@ -2009,6 +2055,9 @@ def core.option.Option.Insts.Tls_codecSerializeBytes {T : Type _}
   tls_serialize_bytes :=
     core.option.Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
     SerializeBytesInst
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    (core.option.Option.Insts.Tls_codecSerializeBytes SerializeBytesInst)
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Serialize for &'_0 core::option::Option<T>}::tls_serialize]:
@@ -2031,6 +2080,9 @@ impl_def Shared0Option.Insts.Tls_codecSerialize {T : Type _} (SerializeInst :
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0Option.Insts.Tls_codecSerialize.tls_serialize SerializeInst
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0Option.Insts.Tls_codecSerialize SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0Option.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -2049,13 +2101,16 @@ def Shared0Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for &'_0 core::option::Option<T>}]
     Source: 'tls_codec/src/primitives.rs', lines 79:0-84:1 -/
 @[reducible]
-def Shared0Option.Insts.Tls_codecSerializeBytes {T : Type _}
+impl_def Shared0Option.Insts.Tls_codecSerializeBytes {T : Type _}
   (SerializeBytesInst : SerializeBytes T) : SerializeBytes (core.option.Option
   T) := {
   SizeInst := Shared0Option.Insts.Tls_codecSize SerializeBytesInst.SizeInst
   tls_serialize_bytes :=
     Shared0Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
     SerializeBytesInst
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    (Shared0Option.Insts.Tls_codecSerializeBytes SerializeBytesInst)
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Deserialize for core::option::Option<T>}::tls_deserialize]:
@@ -2409,10 +2464,13 @@ def Shared0U8.Insts.Tls_codecSize : Size Std.U8 := {
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for &'_0 u8}]
     Source: 'tls_codec/src/primitives.rs', lines 170:8-175:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 218:0-218:21 -/
 @[reducible]
-def Shared0U8.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U8 := {
+impl_def Shared0U8.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U8 := {
   SizeInst := Shared0U8.Insts.Tls_codecSize
   tls_serialize_bytes :=
     Shared0U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    Shared0U8.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::SerializeBytes for u8}::tls_serialize_bytes]:
@@ -2427,9 +2485,12 @@ def U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for u8}]
     Source: 'tls_codec/src/primitives.rs', lines 177:8-182:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 218:0-218:21 -/
 @[reducible]
-def U8.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U8 := {
+impl_def U8.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U8 := {
   SizeInst := U8.Insts.Tls_codecSize
   tls_serialize_bytes := U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    U8.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Serialize for u8}::tls_serialize]:
@@ -2460,6 +2521,9 @@ impl_def U8.Insts.Tls_codecSerialize : Serialize Std.U8 := {
   SizeInst := U8.Insts.Tls_codecSize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => U8.Insts.Tls_codecSerialize.tls_serialize coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    U8.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     U8.Insts.Tls_codecSerialize
 }
@@ -2481,6 +2545,9 @@ impl_def Shared0U8.Insts.Tls_codecSerialize : Serialize Std.U8 := {
   SizeInst := Shared0U8.Insts.Tls_codecSize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0U8.Insts.Tls_codecSerialize.tls_serialize coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0U8.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0U8.Insts.Tls_codecSerialize
 }
@@ -2692,10 +2759,13 @@ def Shared0U16.Insts.Tls_codecSize : Size Std.U16 := {
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for &'_0 u16}]
     Source: 'tls_codec/src/primitives.rs', lines 170:8-175:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 219:0-219:22 -/
 @[reducible]
-def Shared0U16.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U16 := {
+impl_def Shared0U16.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U16 := {
   SizeInst := Shared0U16.Insts.Tls_codecSize
   tls_serialize_bytes :=
     Shared0U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    Shared0U16.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::SerializeBytes for u16}::tls_serialize_bytes]:
@@ -2710,9 +2780,12 @@ def U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for u16}]
     Source: 'tls_codec/src/primitives.rs', lines 177:8-182:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 219:0-219:22 -/
 @[reducible]
-def U16.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U16 := {
+impl_def U16.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U16 := {
   SizeInst := U16.Insts.Tls_codecSize
   tls_serialize_bytes := U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    U16.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Serialize for u16}::tls_serialize]:
@@ -2743,6 +2816,9 @@ impl_def U16.Insts.Tls_codecSerialize : Serialize Std.U16 := {
   SizeInst := U16.Insts.Tls_codecSize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => U16.Insts.Tls_codecSerialize.tls_serialize coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    U16.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     U16.Insts.Tls_codecSerialize
 }
@@ -2765,6 +2841,9 @@ impl_def Shared0U16.Insts.Tls_codecSerialize : Serialize Std.U16 := {
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0U16.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0U16.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0U16.Insts.Tls_codecSerialize
 }
@@ -2973,10 +3052,13 @@ def Shared0U24.Insts.Tls_codecSize : Size U24 := {
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for &'_0 tls_codec::U24}]
     Source: 'tls_codec/src/primitives.rs', lines 170:8-175:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 220:0-220:22 -/
 @[reducible]
-def Shared0U24.Insts.Tls_codecSerializeBytes : SerializeBytes U24 := {
+impl_def Shared0U24.Insts.Tls_codecSerializeBytes : SerializeBytes U24 := {
   SizeInst := Shared0U24.Insts.Tls_codecSize
   tls_serialize_bytes :=
     Shared0U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    Shared0U24.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::SerializeBytes for tls_codec::U24}::tls_serialize_bytes]:
@@ -2989,9 +3071,12 @@ def U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for tls_codec::U24}]
     Source: 'tls_codec/src/primitives.rs', lines 177:8-182:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 220:0-220:22 -/
 @[reducible]
-def U24.Insts.Tls_codecSerializeBytes : SerializeBytes U24 := {
+impl_def U24.Insts.Tls_codecSerializeBytes : SerializeBytes U24 := {
   SizeInst := U24.Insts.Tls_codecSize
   tls_serialize_bytes := U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    U24.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Serialize for tls_codec::U24}::tls_serialize]:
@@ -3022,6 +3107,9 @@ impl_def U24.Insts.Tls_codecSerialize : Serialize U24 := {
   SizeInst := U24.Insts.Tls_codecSize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => U24.Insts.Tls_codecSerialize.tls_serialize coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    U24.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     U24.Insts.Tls_codecSerialize
 }
@@ -3044,6 +3132,9 @@ impl_def Shared0U24.Insts.Tls_codecSerialize : Serialize U24 := {
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0U24.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0U24.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0U24.Insts.Tls_codecSerialize
 }
@@ -3255,10 +3346,13 @@ def Shared0U32.Insts.Tls_codecSize : Size Std.U32 := {
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for &'_0 u32}]
     Source: 'tls_codec/src/primitives.rs', lines 170:8-175:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 221:0-221:22 -/
 @[reducible]
-def Shared0U32.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U32 := {
+impl_def Shared0U32.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U32 := {
   SizeInst := Shared0U32.Insts.Tls_codecSize
   tls_serialize_bytes :=
     Shared0U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    Shared0U32.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::SerializeBytes for u32}::tls_serialize_bytes]:
@@ -3273,9 +3367,12 @@ def U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for u32}]
     Source: 'tls_codec/src/primitives.rs', lines 177:8-182:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 221:0-221:22 -/
 @[reducible]
-def U32.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U32 := {
+impl_def U32.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U32 := {
   SizeInst := U32.Insts.Tls_codecSize
   tls_serialize_bytes := U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    U32.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Serialize for u32}::tls_serialize]:
@@ -3306,6 +3403,9 @@ impl_def U32.Insts.Tls_codecSerialize : Serialize Std.U32 := {
   SizeInst := U32.Insts.Tls_codecSize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => U32.Insts.Tls_codecSerialize.tls_serialize coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    U32.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     U32.Insts.Tls_codecSerialize
 }
@@ -3328,6 +3428,9 @@ impl_def Shared0U32.Insts.Tls_codecSerialize : Serialize Std.U32 := {
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0U32.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0U32.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0U32.Insts.Tls_codecSerialize
 }
@@ -3539,10 +3642,13 @@ def Shared0U64.Insts.Tls_codecSize : Size Std.U64 := {
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for &'_0 u64}]
     Source: 'tls_codec/src/primitives.rs', lines 170:8-175:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 222:0-222:22 -/
 @[reducible]
-def Shared0U64.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U64 := {
+impl_def Shared0U64.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U64 := {
   SizeInst := Shared0U64.Insts.Tls_codecSize
   tls_serialize_bytes :=
     Shared0U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    Shared0U64.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::SerializeBytes for u64}::tls_serialize_bytes]:
@@ -3557,9 +3663,12 @@ def U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for u64}]
     Source: 'tls_codec/src/primitives.rs', lines 177:8-182:9; this code is generated from a macro invocation at: 'tls_codec/src/primitives.rs', lines 222:0-222:22 -/
 @[reducible]
-def U64.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U64 := {
+impl_def U64.Insts.Tls_codecSerializeBytes : SerializeBytes Std.U64 := {
   SizeInst := U64.Insts.Tls_codecSize
   tls_serialize_bytes := U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    U64.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Serialize for u64}::tls_serialize]:
@@ -3590,6 +3699,9 @@ impl_def U64.Insts.Tls_codecSerialize : Serialize Std.U64 := {
   SizeInst := U64.Insts.Tls_codecSize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => U64.Insts.Tls_codecSerialize.tls_serialize coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    U64.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     U64.Insts.Tls_codecSerialize
 }
@@ -3612,6 +3724,9 @@ impl_def Shared0U64.Insts.Tls_codecSerialize : Serialize Std.U64 := {
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0U64.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0U64.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0U64.Insts.Tls_codecSerialize
 }
@@ -3854,6 +3969,10 @@ impl_def Pair.Insts.Tls_codecSerialize {T : Type _} {U : Type _} (SerializeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Pair.Insts.Tls_codecSerialize.tls_serialize SerializeInst
     SerializeInst1 coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Pair.Insts.Tls_codecSerialize SerializeInst SerializeInst1)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Pair.Insts.Tls_codecSerialize SerializeInst SerializeInst1)
 }
@@ -4078,6 +4197,10 @@ impl_def TupleTUV.Insts.Tls_codecSerialize {T : Type _} {U : Type _} {V :
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => TupleTUV.Insts.Tls_codecSerialize.tls_serialize SerializeInst
     SerializeInst1 SerializeInst2 coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (TupleTUV.Insts.Tls_codecSerialize SerializeInst SerializeInst1
+    SerializeInst2) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (TupleTUV.Insts.Tls_codecSerialize SerializeInst SerializeInst1
     SerializeInst2)
@@ -4157,6 +4280,9 @@ impl_def Tuple.Insts.Tls_codecSerialize : Serialize Unit := {
   SizeInst := Tuple.Insts.Tls_codecSize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Tuple.Insts.Tls_codecSerialize.tls_serialize coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Tuple.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Tuple.Insts.Tls_codecSerialize
 }
@@ -4247,6 +4373,9 @@ impl_def core.marker.PhantomData.Insts.Tls_codecSerialize (T : Type _) :
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => core.marker.PhantomData.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (core.marker.PhantomData.Insts.Tls_codecSerialize T) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (core.marker.PhantomData.Insts.Tls_codecSerialize T)
 }
@@ -4264,11 +4393,14 @@ def core.marker.PhantomData.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for core::marker::PhantomData<T>}]
     Source: 'tls_codec/src/primitives.rs', lines 401:0-406:1 -/
 @[reducible]
-def core.marker.PhantomData.Insts.Tls_codecSerializeBytes (T : Type _) :
+impl_def core.marker.PhantomData.Insts.Tls_codecSerializeBytes (T : Type _) :
   SerializeBytes (core.marker.PhantomData T) := {
   SizeInst := core.marker.PhantomData.Insts.Tls_codecSize T
   tls_serialize_bytes :=
     core.marker.PhantomData.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    (core.marker.PhantomData.Insts.Tls_codecSerializeBytes T)
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Size for alloc::boxed::Box<T>}::tls_serialized_len]:
@@ -4306,6 +4438,9 @@ impl_def Box.Insts.Tls_codecSerialize {T : Type _} (SerializeInst : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Box.Insts.Tls_codecSerialize.tls_serialize SerializeInst
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Box.Insts.Tls_codecSerialize SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Box.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -4323,11 +4458,14 @@ def Box.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::primitives::{impl tls_codec::SerializeBytes for alloc::boxed::Box<T>}]
     Source: 'tls_codec/src/primitives.rs', lines 423:0-428:1 -/
 @[reducible]
-def Box.Insts.Tls_codecSerializeBytes {T : Type _} (SerializeBytesInst :
+impl_def Box.Insts.Tls_codecSerializeBytes {T : Type _} (SerializeBytesInst :
   SerializeBytes T) : SerializeBytes T := {
   SizeInst := Box.Insts.Tls_codecSize SerializeBytesInst.SizeInst
   tls_serialize_bytes := Box.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
     SerializeBytesInst
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    (Box.Insts.Tls_codecSerializeBytes SerializeBytesInst)
 }
 
 /-- [tls_codec::primitives::{impl tls_codec::Deserialize for alloc::boxed::Box<T>}::tls_deserialize]:
@@ -5340,11 +5478,14 @@ def quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for tls_codec::quic_vec::VLBytes}]
     Source: 'tls_codec/src/quic_vec.rs', lines 150:0-179:1 -/
 @[reducible]
-def quic_vec.VLBytes.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def quic_vec.VLBytes.Insts.Tls_codecSerializeBytes : SerializeBytes
   quic_vec.VLBytes := {
   SizeInst := quic_vec.VLBytes.Insts.Tls_codecSize
   tls_serialize_bytes :=
     quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    quic_vec.VLBytes.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::quic_vec::{impl tls_codec::Size for &'_0 tls_codec::quic_vec::VLBytes}::tls_serialized_len]:
@@ -5373,11 +5514,14 @@ def Shared0VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for &'_0 tls_codec::quic_vec::VLBytes}]
     Source: 'tls_codec/src/quic_vec.rs', lines 181:0-186:1 -/
 @[reducible]
-def Shared0VLBytes.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def Shared0VLBytes.Insts.Tls_codecSerializeBytes : SerializeBytes
   quic_vec.VLBytes := {
   SizeInst := Shared0VLBytes.Insts.Tls_codecSize
   tls_serialize_bytes :=
     Shared0VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    Shared0VLBytes.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::quic_vec::serialize_elements_bytes]: loop body 0:
@@ -5498,12 +5642,15 @@ def Shared0Slice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for &'_0 [T]}]
     Source: 'tls_codec/src/quic_vec.rs', lines 215:0-238:1 -/
 @[reducible]
-def Shared0Slice.Insts.Tls_codecSerializeBytes {T : Type _} (SerializeBytesInst
-  : SerializeBytes T) : SerializeBytes (Slice T) := {
+impl_def Shared0Slice.Insts.Tls_codecSerializeBytes {T : Type _}
+  (SerializeBytesInst : SerializeBytes T) : SerializeBytes (Slice T) := {
   SizeInst := Shared0Slice.Insts.Tls_codecSize SerializeBytesInst.SizeInst
   tls_serialize_bytes :=
     Shared0Slice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
     SerializeBytesInst
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    (Shared0Slice.Insts.Tls_codecSerializeBytes SerializeBytesInst)
 }
 
 /-- [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for &'_0 alloc::vec::Vec<T>}::tls_serialize_bytes]:
@@ -5521,12 +5668,16 @@ def Shared0Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for &'_0 alloc::vec::Vec<T>}]
     Source: 'tls_codec/src/quic_vec.rs', lines 240:0-245:1 -/
 @[reducible]
-def Shared0Vec.Insts.Tls_codecSerializeBytes {T : Type _} (SerializeBytesInst :
-  SerializeBytes T) : SerializeBytes (alloc.vec.Vec T) := {
+impl_def Shared0Vec.Insts.Tls_codecSerializeBytes {T : Type _}
+  (SerializeBytesInst : SerializeBytes T) : SerializeBytes (alloc.vec.Vec T)
+  := {
   SizeInst := Shared0Vec.Insts.Tls_codecSize SerializeBytesInst.SizeInst
   tls_serialize_bytes :=
     Shared0Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
     SerializeBytesInst
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    (Shared0Vec.Insts.Tls_codecSerializeBytes SerializeBytesInst)
 }
 
 /-- [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for alloc::vec::Vec<T>}::tls_serialize_bytes]:
@@ -5544,13 +5695,16 @@ def alloc.vec.Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for alloc::vec::Vec<T>}]
     Source: 'tls_codec/src/quic_vec.rs', lines 247:0-251:1 -/
 @[reducible]
-def alloc.vec.Vec.Insts.Tls_codecSerializeBytes {T : Type _}
+impl_def alloc.vec.Vec.Insts.Tls_codecSerializeBytes {T : Type _}
   (SerializeBytesInst : SerializeBytes T) : SerializeBytes (alloc.vec.Vec T)
   := {
   SizeInst := alloc.vec.Vec.Insts.Tls_codecSize SerializeBytesInst.SizeInst
   tls_serialize_bytes :=
     alloc.vec.Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
     SerializeBytesInst
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    (alloc.vec.Vec.Insts.Tls_codecSerializeBytes SerializeBytesInst)
 }
 
 /-- [tls_codec::quic_vec::{impl core::clone::Clone for tls_codec::quic_vec::VLBytes}::clone]:
@@ -6353,11 +6507,14 @@ def quic_vec.ContentLength.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for tls_codec::quic_vec::ContentLength}]
     Source: 'tls_codec/src/quic_vec.rs', lines 649:0-653:1 -/
 @[reducible]
-def quic_vec.ContentLength.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def quic_vec.ContentLength.Insts.Tls_codecSerializeBytes : SerializeBytes
   quic_vec.ContentLength := {
   SizeInst := quic_vec.ContentLength.Insts.Tls_codecSize
   tls_serialize_bytes :=
     quic_vec.ContentLength.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    quic_vec.ContentLength.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for tls_codec::quic_vec::VLByteSlice<'_0>}::tls_serialize_bytes::_::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::quic_vec::{impl tls_codec::SerializeBytes for tls_codec::quic_vec::VLByteSlice<'_0>}::tls_serialize_bytes::_::ensures::{closure#1}<'_0, '_1>}::call_once]:
@@ -6456,11 +6613,14 @@ def quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::quic_vec::{impl tls_codec::SerializeBytes for tls_codec::quic_vec::VLByteSlice<'_0>}]
     Source: 'tls_codec/src/quic_vec.rs', lines 656:0-680:1 -/
 @[reducible]
-def quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes : SerializeBytes
   quic_vec.VLByteSlice := {
   SizeInst := quic_vec.VLByteSlice.Insts.Tls_codecSize
   tls_serialize_bytes :=
     quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::varint::{impl tls_codec::Deserialize for tls_codec::varint::TlsVarInt}::tls_deserialize::{impl core::ops::function::FnOnce<(core::num::error::TryFromIntError,), tls_codec::Error> for tls_codec::varint::{impl tls_codec::Deserialize for tls_codec::varint::TlsVarInt}::tls_deserialize::{closure}<R>}::call_once]:
@@ -6687,6 +6847,9 @@ impl_def quic_vec.ContentLength.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => quic_vec.ContentLength.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    quic_vec.ContentLength.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     quic_vec.ContentLength.Insts.Tls_codecSerialize
 }
@@ -6984,6 +7147,10 @@ impl_def alloc.vec.Vec.Insts.Tls_codecSerialize {T : Type _} (SerializeInst :
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => alloc.vec.Vec.Insts.Tls_codecSerialize.tls_serialize SerializeInst
     corefmtDebugInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (alloc.vec.Vec.Insts.Tls_codecSerialize SerializeInst corefmtDebugInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (alloc.vec.Vec.Insts.Tls_codecSerialize SerializeInst corefmtDebugInst)
 }
@@ -6997,6 +7164,10 @@ impl_def Shared0Slice.Insts.Tls_codecSerialize {T : Type _} (SerializeInst :
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0Slice.Insts.Tls_codecSerialize.tls_serialize SerializeInst
     corefmtDebugInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0Slice.Insts.Tls_codecSerialize SerializeInst corefmtDebugInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0Slice.Insts.Tls_codecSerialize SerializeInst corefmtDebugInst)
 }
@@ -7061,6 +7232,9 @@ impl_def quic_vec.VLBytes.Insts.Tls_codecSerialize : Serialize quic_vec.VLBytes
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => quic_vec.VLBytes.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    quic_vec.VLBytes.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     quic_vec.VLBytes.Insts.Tls_codecSerialize
 }
@@ -7085,6 +7259,9 @@ impl_def Shared0VLBytes.Insts.Tls_codecSerialize : Serialize quic_vec.VLBytes
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0VLBytes.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0VLBytes.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0VLBytes.Insts.Tls_codecSerialize
 }
@@ -7171,6 +7348,9 @@ impl_def quic_vec.VLByteVec.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => quic_vec.VLByteVec.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    quic_vec.VLByteVec.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     quic_vec.VLByteVec.Insts.Tls_codecSerialize
 }
@@ -7195,6 +7375,9 @@ impl_def Shared0VLByteVec.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0VLByteVec.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0VLByteVec.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0VLByteVec.Insts.Tls_codecSerialize
 }
@@ -7280,6 +7463,9 @@ impl_def Shared0VLByteSlice.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0VLByteSlice.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0VLByteSlice.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0VLByteSlice.Insts.Tls_codecSerialize
 }
@@ -7303,6 +7489,9 @@ impl_def quic_vec.VLByteSlice.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => quic_vec.VLByteSlice.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    quic_vec.VLByteSlice.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     quic_vec.VLByteSlice.Insts.Tls_codecSerialize
 }
@@ -7676,6 +7865,10 @@ impl_def quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize :
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) =>
     quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize.tls_serialize
+    coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize
     coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize
@@ -8110,6 +8303,10 @@ impl_def quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize :
     W) =>
     quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize
 }
@@ -8377,11 +8574,14 @@ def varint.TlsVarInt.Insts.Tls_codecSize : Size varint.TlsVarInt := {
 /-- Trait implementation: [tls_codec::varint::{impl tls_codec::SerializeBytes for tls_codec::varint::TlsVarInt}]
     Source: 'tls_codec/src/varint.rs', lines 227:0-240:1 -/
 @[reducible]
-def varint.TlsVarInt.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def varint.TlsVarInt.Insts.Tls_codecSerializeBytes : SerializeBytes
   varint.TlsVarInt := {
   SizeInst := varint.TlsVarInt.Insts.Tls_codecSize
   tls_serialize_bytes :=
     varint.TlsVarInt.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    varint.TlsVarInt.Insts.Tls_codecSerializeBytes
 }
 
 /-- Trait implementation: [tls_codec::varint::{impl tls_codec::DeserializeBytes for tls_codec::varint::TlsVarInt}]
@@ -8594,11 +8794,14 @@ def tls_vec.TlsByteVecU8.Insts.Tls_codecSize : Size tls_vec.TlsByteVecU8 := {
 /-- Trait implementation: [tls_codec::tls_vec::{impl tls_codec::SerializeBytes for tls_codec::tls_vec::TlsByteVecU8}]
     Source: 'tls_codec/src/tls_vec.rs', lines 431:8-435:9; this code is generated from a macro invocation at: 'tls_codec/src/tls_vec.rs', lines 1005:0-1005:39 -/
 @[reducible]
-def tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes : SerializeBytes
   tls_vec.TlsByteVecU8 := {
   SizeInst := tls_vec.TlsByteVecU8.Insts.Tls_codecSize
   tls_serialize_bytes :=
     tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::tls_vec::{tls_codec::tls_vec::TlsByteVecU8}::deserialize_bytes_bytes]:
@@ -8868,11 +9071,14 @@ def tls_vec.TlsByteVecU16.Insts.Tls_codecSize : Size tls_vec.TlsByteVecU16 := {
 /-- Trait implementation: [tls_codec::tls_vec::{impl tls_codec::SerializeBytes for tls_codec::tls_vec::TlsByteVecU16}]
     Source: 'tls_codec/src/tls_vec.rs', lines 431:8-435:9; this code is generated from a macro invocation at: 'tls_codec/src/tls_vec.rs', lines 1006:0-1006:41 -/
 @[reducible]
-def tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes : SerializeBytes
   tls_vec.TlsByteVecU16 := {
   SizeInst := tls_vec.TlsByteVecU16.Insts.Tls_codecSize
   tls_serialize_bytes :=
     tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::tls_vec::{tls_codec::tls_vec::TlsByteVecU16}::deserialize_bytes_bytes]:
@@ -9141,11 +9347,14 @@ def tls_vec.TlsByteVecU24.Insts.Tls_codecSize : Size tls_vec.TlsByteVecU24 := {
 /-- Trait implementation: [tls_codec::tls_vec::{impl tls_codec::SerializeBytes for tls_codec::tls_vec::TlsByteVecU24}]
     Source: 'tls_codec/src/tls_vec.rs', lines 431:8-435:9; this code is generated from a macro invocation at: 'tls_codec/src/tls_vec.rs', lines 1007:0-1007:41 -/
 @[reducible]
-def tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes : SerializeBytes
   tls_vec.TlsByteVecU24 := {
   SizeInst := tls_vec.TlsByteVecU24.Insts.Tls_codecSize
   tls_serialize_bytes :=
     tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::tls_vec::{tls_codec::tls_vec::TlsByteVecU24}::deserialize_bytes_bytes]:
@@ -9416,11 +9625,14 @@ def tls_vec.TlsByteVecU32.Insts.Tls_codecSize : Size tls_vec.TlsByteVecU32 := {
 /-- Trait implementation: [tls_codec::tls_vec::{impl tls_codec::SerializeBytes for tls_codec::tls_vec::TlsByteVecU32}]
     Source: 'tls_codec/src/tls_vec.rs', lines 431:8-435:9; this code is generated from a macro invocation at: 'tls_codec/src/tls_vec.rs', lines 1008:0-1008:41 -/
 @[reducible]
-def tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes : SerializeBytes
   tls_vec.TlsByteVecU32 := {
   SizeInst := tls_vec.TlsByteVecU32.Insts.Tls_codecSize
   tls_serialize_bytes :=
     tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::tls_vec::{tls_codec::tls_vec::TlsByteVecU32}::deserialize_bytes_bytes]:
@@ -9643,11 +9855,14 @@ def alloc.string.String.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::string::{impl tls_codec::SerializeBytes for alloc::string::String}]
     Source: 'tls_codec/src/string.rs', lines 26:0-30:1 -/
 @[reducible]
-def alloc.string.String.Insts.Tls_codecSerializeBytes : SerializeBytes
+impl_def alloc.string.String.Insts.Tls_codecSerializeBytes : SerializeBytes
   alloc.string.String := {
   SizeInst := alloc.string.String.Insts.Tls_codecSize
   tls_serialize_bytes :=
     alloc.string.String.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    alloc.string.String.Insts.Tls_codecSerializeBytes
 }
 
 /-- Trait implementation: [tls_codec::spec::{impl tls_codec::spec::RoundTrip for alloc::string::String}]
@@ -12199,9 +12414,12 @@ def Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::string::{impl tls_codec::SerializeBytes for str}]
     Source: 'tls_codec/src/string.rs', lines 32:0-36:1 -/
 @[reducible]
-def Str.Insts.Tls_codecSerializeBytes : SerializeBytes Str := {
+impl_def Str.Insts.Tls_codecSerializeBytes : SerializeBytes Str := {
   SizeInst := Str.Insts.Tls_codecSize
   tls_serialize_bytes := Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    Str.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::string::{impl tls_codec::SerializeBytes for &'_0 str}::tls_serialize_bytes]:
@@ -12216,10 +12434,13 @@ def Shared0Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
 /-- Trait implementation: [tls_codec::string::{impl tls_codec::SerializeBytes for &'_0 str}]
     Source: 'tls_codec/src/string.rs', lines 38:0-42:1 -/
 @[reducible]
-def Shared0Str.Insts.Tls_codecSerializeBytes : SerializeBytes Str := {
+impl_def Shared0Str.Insts.Tls_codecSerializeBytes : SerializeBytes Str := {
   SizeInst := Shared0Str.Insts.Tls_codecSize
   tls_serialize_bytes :=
     Shared0Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+  tls_serialize_bytes_with_limit :=
+    SerializeBytes.tls_serialize_bytes_with_limit.default
+    Shared0Str.Insts.Tls_codecSerializeBytes
 }
 
 /-- [tls_codec::string::{impl tls_codec::DeserializeBytes for alloc::string::String}::tls_deserialize_bytes::_::ensures::{closure}::{impl core::ops::function::FnOnce<((tls_codec::quic_vec::VLByteVec, &'_0 [u8]),), bool> for tls_codec::string::{impl tls_codec::DeserializeBytes for alloc::string::String}::tls_deserialize_bytes::_::ensures::{closure}::{closure}<'_0, '_1, '_2>}::call_once]:
@@ -12318,6 +12539,9 @@ impl_def alloc.string.String.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => alloc.string.String.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    alloc.string.String.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     alloc.string.String.Insts.Tls_codecSerialize
 }
@@ -12342,6 +12566,9 @@ impl_def Str.Insts.Tls_codecSerialize : Serialize Str := {
   SizeInst := Str.Insts.Tls_codecSize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Str.Insts.Tls_codecSerialize.tls_serialize coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Str.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Str.Insts.Tls_codecSerialize
 }
@@ -12367,6 +12594,9 @@ impl_def Shared0Str.Insts.Tls_codecSerialize : Serialize Str := {
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0Str.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0Str.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0Str.Insts.Tls_codecSerialize
 }
@@ -12928,6 +13158,10 @@ impl_def tls_vec.TlsVecU8.Insts.Tls_codecSerialize {T : Type _} (SerializeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsVecU8.Insts.Tls_codecSerialize.tls_serialize SerializeInst
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.TlsVecU8.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.TlsVecU8.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -12968,6 +13202,10 @@ impl_def Shared0TlsVecU8.Insts.Tls_codecSerialize {T : Type _} (SerializeInst :
   SizeInst := Shared0TlsVecU8.Insts.Tls_codecSize SerializeInst.SizeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsVecU8.Insts.Tls_codecSerialize.tls_serialize SerializeInst
+    coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0TlsVecU8.Insts.Tls_codecSerialize SerializeInst)
     coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0TlsVecU8.Insts.Tls_codecSerialize SerializeInst)
@@ -13836,6 +14074,10 @@ impl_def tls_vec.TlsVecU16.Insts.Tls_codecSerialize {T : Type _} (SerializeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsVecU16.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.TlsVecU16.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.TlsVecU16.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -13876,6 +14118,10 @@ impl_def Shared0TlsVecU16.Insts.Tls_codecSerialize {T : Type _} (SerializeInst
   SizeInst := Shared0TlsVecU16.Insts.Tls_codecSize SerializeInst.SizeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsVecU16.Insts.Tls_codecSerialize.tls_serialize SerializeInst
+    coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0TlsVecU16.Insts.Tls_codecSerialize SerializeInst)
     coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0TlsVecU16.Insts.Tls_codecSerialize SerializeInst)
@@ -14744,6 +14990,10 @@ impl_def tls_vec.TlsVecU24.Insts.Tls_codecSerialize {T : Type _} (SerializeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsVecU24.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.TlsVecU24.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.TlsVecU24.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -14784,6 +15034,10 @@ impl_def Shared0TlsVecU24.Insts.Tls_codecSerialize {T : Type _} (SerializeInst
   SizeInst := Shared0TlsVecU24.Insts.Tls_codecSize SerializeInst.SizeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsVecU24.Insts.Tls_codecSerialize.tls_serialize SerializeInst
+    coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0TlsVecU24.Insts.Tls_codecSerialize SerializeInst)
     coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0TlsVecU24.Insts.Tls_codecSerialize SerializeInst)
@@ -15655,6 +15909,10 @@ impl_def tls_vec.TlsVecU32.Insts.Tls_codecSerialize {T : Type _} (SerializeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsVecU32.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.TlsVecU32.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.TlsVecU32.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -15695,6 +15953,10 @@ impl_def Shared0TlsVecU32.Insts.Tls_codecSerialize {T : Type _} (SerializeInst
   SizeInst := Shared0TlsVecU32.Insts.Tls_codecSize SerializeInst.SizeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsVecU32.Insts.Tls_codecSerialize.tls_serialize SerializeInst
+    coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0TlsVecU32.Insts.Tls_codecSerialize SerializeInst)
     coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0TlsVecU32.Insts.Tls_codecSerialize SerializeInst)
@@ -16379,6 +16641,9 @@ impl_def tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize
 }
@@ -16417,6 +16682,9 @@ impl_def Shared0TlsByteVecU8.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0TlsByteVecU8.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0TlsByteVecU8.Insts.Tls_codecSerialize
 }
@@ -16915,6 +17183,9 @@ impl_def tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize
 }
@@ -16953,6 +17224,9 @@ impl_def Shared0TlsByteVecU16.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0TlsByteVecU16.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0TlsByteVecU16.Insts.Tls_codecSerialize
 }
@@ -17448,6 +17722,9 @@ impl_def tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize
 }
@@ -17486,6 +17763,9 @@ impl_def Shared0TlsByteVecU24.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0TlsByteVecU24.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0TlsByteVecU24.Insts.Tls_codecSerialize
 }
@@ -17984,6 +18264,9 @@ impl_def tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize
 }
@@ -18022,6 +18305,9 @@ impl_def Shared0TlsByteVecU32.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0TlsByteVecU32.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0TlsByteVecU32.Insts.Tls_codecSerialize
 }
@@ -18791,6 +19077,10 @@ impl_def tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize
     zeroizeZeroizeInst SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize zeroizeZeroizeInst
+    SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize zeroizeZeroizeInst
     SerializeInst)
@@ -18840,6 +19130,10 @@ impl_def Shared0SecretTlsVecU8.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize
     zeroizeZeroizeInst SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0SecretTlsVecU8.Insts.Tls_codecSerialize zeroizeZeroizeInst
+    SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0SecretTlsVecU8.Insts.Tls_codecSerialize zeroizeZeroizeInst
     SerializeInst)
@@ -19850,6 +20144,10 @@ impl_def tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize
     zeroizeZeroizeInst SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize zeroizeZeroizeInst
+    SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize zeroizeZeroizeInst
     SerializeInst)
@@ -19900,6 +20198,10 @@ impl_def Shared0SecretTlsVecU16.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize
     zeroizeZeroizeInst SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0SecretTlsVecU16.Insts.Tls_codecSerialize zeroizeZeroizeInst
+    SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0SecretTlsVecU16.Insts.Tls_codecSerialize zeroizeZeroizeInst
     SerializeInst)
@@ -20909,6 +21211,10 @@ impl_def tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize
     zeroizeZeroizeInst SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize zeroizeZeroizeInst
+    SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize zeroizeZeroizeInst
     SerializeInst)
@@ -20959,6 +21265,10 @@ impl_def Shared0SecretTlsVecU24.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize
     zeroizeZeroizeInst SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0SecretTlsVecU24.Insts.Tls_codecSerialize zeroizeZeroizeInst
+    SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0SecretTlsVecU24.Insts.Tls_codecSerialize zeroizeZeroizeInst
     SerializeInst)
@@ -21971,6 +22281,10 @@ impl_def tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize
     zeroizeZeroizeInst SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize zeroizeZeroizeInst
+    SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize zeroizeZeroizeInst
     SerializeInst)
@@ -22021,6 +22335,10 @@ impl_def Shared0SecretTlsVecU32.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize
     zeroizeZeroizeInst SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0SecretTlsVecU32.Insts.Tls_codecSerialize zeroizeZeroizeInst
+    SerializeInst) coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0SecretTlsVecU32.Insts.Tls_codecSerialize zeroizeZeroizeInst
     SerializeInst)
@@ -22631,6 +22949,9 @@ impl_def Shared0TlsByteSliceU8.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0TlsByteSliceU8.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0TlsByteSliceU8.Insts.Tls_codecSerialize
 }
@@ -22670,6 +22991,9 @@ impl_def tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize
 }
@@ -22842,6 +23166,9 @@ impl_def Shared0TlsByteSliceU16.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0TlsByteSliceU16.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0TlsByteSliceU16.Insts.Tls_codecSerialize
 }
@@ -22881,6 +23208,9 @@ impl_def tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize
 }
@@ -23051,6 +23381,9 @@ impl_def Shared0TlsByteSliceU24.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0TlsByteSliceU24.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0TlsByteSliceU24.Insts.Tls_codecSerialize
 }
@@ -23090,6 +23423,9 @@ impl_def tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize
 }
@@ -23263,6 +23599,9 @@ impl_def Shared0TlsByteSliceU32.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    Shared0TlsByteSliceU32.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     Shared0TlsByteSliceU32.Insts.Tls_codecSerialize
 }
@@ -23302,6 +23641,9 @@ impl_def tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize : Serialize
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize
 }
@@ -23536,6 +23878,10 @@ impl_def Shared0TlsSliceU8.Insts.Tls_codecSerialize {T : Type _} (SerializeInst
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0TlsSliceU8.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0TlsSliceU8.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -23577,6 +23923,10 @@ impl_def tls_vec.TlsSliceU8.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.TlsSliceU8.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.TlsSliceU8.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -23812,6 +24162,10 @@ impl_def Shared0TlsSliceU16.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0TlsSliceU16.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0TlsSliceU16.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -23853,6 +24207,10 @@ impl_def tls_vec.TlsSliceU16.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.TlsSliceU16.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.TlsSliceU16.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -24086,6 +24444,10 @@ impl_def Shared0TlsSliceU24.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0TlsSliceU24.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0TlsSliceU24.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -24127,6 +24489,10 @@ impl_def tls_vec.TlsSliceU24.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.TlsSliceU24.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.TlsSliceU24.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -24363,6 +24729,10 @@ impl_def Shared0TlsSliceU32.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => Shared0TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (Shared0TlsSliceU32.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (Shared0TlsSliceU32.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -24404,6 +24774,10 @@ impl_def tls_vec.TlsSliceU32.Insts.Tls_codecSerialize {T : Type _}
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => tls_vec.TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize
     SerializeInst coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    (tls_vec.TlsSliceU32.Insts.Tls_codecSerialize SerializeInst)
+    coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     (tls_vec.TlsSliceU32.Insts.Tls_codecSerialize SerializeInst)
 }
@@ -24620,6 +24994,9 @@ impl_def varint.TlsVarInt.Insts.Tls_codecSerialize : Serialize varint.TlsVarInt
   tls_serialize := fun {W : Type} (coreiowriteWriteInst : core.io.write.Write
     W) => varint.TlsVarInt.Insts.Tls_codecSerialize.tls_serialize
     coreiowriteWriteInst
+  tls_serialize_with_limit := fun {W : Type} (coreiowriteWriteInst :
+    core.io.write.Write W) => Serialize.tls_serialize_with_limit.default
+    varint.TlsVarInt.Insts.Tls_codecSerialize coreiowriteWriteInst
   tls_serialize_detached := Serialize.tls_serialize_detached.default
     varint.TlsVarInt.Insts.Tls_codecSerialize
 }

@@ -11,7 +11,7 @@ crates (`Verification/Derive/`), used by the OpenMLS proofs.
 ## Scope
 
 - Proved: every obligation of `TlsCodec/Extraction/ProofObligations.lean`, i.e. panic freedom
-  and functional correctness of each function contract (281) and each per-impl `Lawful`
+  and functional correctness of each function contract (282) and each per-impl `Lawful`
   (594), with the `mls` and `std` features, on 64-bit targets (`numBits_eq_64`). No `sorry`.
   A contract `ensures(|_| true)` states panic freedom only: its obligation is that the function
   terminates without panicking.
@@ -37,6 +37,11 @@ crates (`Verification/Derive/`), used by the OpenMLS proofs.
   are the defaults of this release).
 - Lean via elan (the toolchain of `lean-toolchain`, v4.35.0), `python3`.
 
+Or, with Nix, `nix develop ./tls_codec/proofs` (from the repository root): a shell with
+cargo-hax 0.5.0, Lean v4.35.0 (no elan) and the Rust toolchain charon's driver links against, so
+that charon runs without rustup. cargo-hax installs the charon and aeneas versions `hax.toml` pins
+into its tool cache on first use; Lean is not managed by hax.
+
 ## Replay
 
 From `tls_codec/` (the crate directory):
@@ -55,7 +60,7 @@ From this directory:
 `lake build` takes about a quarter of an hour once mathlib comes from its cache, and prints
 many linter and deprecation warnings (mostly `mvcgen`, deprecated in Lean 4.35); it must end
 without errors and without `declaration uses sorry`. Expected: the axiom gate reports 37 axioms
-used, all whitelisted; `check_statements.py` reports 874 statements and 0 problems.
+used, all whitelisted; `check_statements.py` reports 875 statements and 0 problems.
 
 ## Layout
 

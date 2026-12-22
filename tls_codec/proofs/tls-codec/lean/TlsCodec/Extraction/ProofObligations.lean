@@ -3681,6 +3681,11 @@ theorem checked_alloc_len.spec.proof (a : Std.Usize) (b : Std.Usize) :
   checked_alloc_len.spec a b
   := by sorry
 
+theorem append_checked.spec.proof
+  (out : alloc.vec.Vec Std.U8) (piece : alloc.vec.Vec Std.U8) :
+  append_checked.spec out piece
+  := by sorry
+
 theorem quic_vec.tls_serialize_bytes_len.spec.proof (bytes : Slice Std.U8) :
   quic_vec.tls_serialize_bytes_len.spec bytes
   := by sorry

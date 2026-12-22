@@ -3,8 +3,8 @@ generic lemmas and tactics proving the trait-level contracts of a derived struct
 fields' `Serialize.Lawful` / `Deserialize.Lawful`. Entry points:
 `derive_ser_std_lawful`, `derive_de_std_lawful`; for single-field and `u16`-enum impls
 `ser_lawful_of_runs` / `de_lawful_of_runs`, `u16_enum_ser` / `u16_enum_de`, `newtype_ser` /
-`newtype_de`, `debytes_via_std`. The derived serializers' `Size == usize::MAX` guard is not taken
-for a size within `isize::MAX` (`ne_usize_MAX`).
+`newtype_de`, `debytes_via_std`. The derived serializers sum the bytes written with
+`checked_len_add` (`checked_len_add_flat`), whose `Err` the room on the writer rules out.
 
 Obligations: none in TlsCodec; the downstream projects' `std` derive obligations use these.
 Axioms reached (`scripts/axiom_whitelist.txt`): ASSUMED `size_of`, `size_of_U16`. -/
@@ -176,12 +176,12 @@ macro "derive_ser_std_vcs" : tactic => `(tactic| (
   -- the success VC first: it fixes the encoding `?out` (then a writer-independent term)
   all_goals (try subst_vars)
   all_goals (try derive_std_assign_out)
-  -- `?` breaks: the residual is the field's `Err` (the `Break` equation is not always the last
-  -- hypothesis: the `Size == usize::MAX` guard's comes later)
+  -- `?` breaks: the residual is the `Err` of a field, or of a `checked_len_add` sum (which the
+  -- room on the writer rules out); the `Break` equation is not always the last hypothesis
   all_goals (try (refine try_break_vc_of_eq (by assumption : core.ops.control_flow.ControlFlow.Break _ = tryCF _) (fun e he => ?_); mvcgen; intro _; mvcgen))
   all_goals (try simp only [continue_eq_tryCF] at *)
-  all_goals (try simp_all only [SerPost, core.result.Result.Ok.injEq, core.result.Result.Err.injEq,
-    reduceCtorEq, forall_eq',
+  all_goals (try simp_all only [SerPost, CkOk_ok, CkOk_err, core.result.Result.Ok.injEq,
+    core.result.Result.Err.injEq, reduceCtorEq, forall_eq',
     false_implies, implies_true, and_true, true_and, forall_const, bne_self_eq_false,
     Bool.false_eq_true, not_false_eq_true, List.length_append, List.length_nil])
   all_goals (try casesm* _ ∧ _, ∃ _, _)
@@ -426,10 +426,10 @@ Bridges from TlsCodec's `SerRuns` / `DeRuns` to whole `Lawful`s for impls that k
 the multi-field derives above: unit-variant `#[repr(u16)]` enums (`u16_enum_ser` / `u16_enum_de`),
 hand-written `u16`-coded enums (`ser_some_of_write_u16`), derived newtypes (`newtype_ser` /
 `newtype_de`), and hand-written `DeserializeBytes` that run the `std` deserializer on the slice
-(`debytes_via_std`). The derived serializers start with the guard `Size == usize::MAX` (`Err
-InvalidVectorLength`), not taken for a size within `isize::MAX` (`ne_usize_MAX`). -/
+(`debytes_via_std`). -/
 
-/-- The derived serializers' `usize::MAX` guard is not taken for a size within `isize::MAX`. -/
+/-- A size within `isize::MAX` is not `usize::MAX` (the guard of older derived serializers, and of
+hand-written ones that keep it). -/
 theorem ne_usize_MAX (a : Std.Usize) (h : a.val ≤ imax) : (a = core.num.Usize.MAX) = False :=
   eq_false fun he => by have := imax_eq; have := congrArg UScalar.val he; simp at this; omega
 
