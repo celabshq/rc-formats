@@ -351,7 +351,9 @@ struct WithSaturated {
 }
 
 #[test]
-fn saturated_struct_size_is_an_error() {
+fn written_count_overflow_is_an_error() {
+    // Derived impls don't check `Size` up front (that would make nested
+    // serialization quadratic), but the count of bytes written must not wrap.
     let mut out = Vec::new();
     assert_eq!(
         WithSaturated {
@@ -359,6 +361,45 @@ fn saturated_struct_size_is_an_error() {
             saturated: Saturated
         }
         .tls_serialize(&mut out),
+        Err(tls_codec::Error::InvalidVectorLength)
+    );
+}
+
+#[derive(TlsSerialize, TlsSize)]
+#[repr(u8)]
+enum EnumWithSaturated {
+    Saturated(u8, Saturated),
+}
+
+#[test]
+fn enum_written_count_overflow_is_an_error() {
+    let mut out = Vec::new();
+    assert_eq!(
+        EnumWithSaturated::Saturated(1, Saturated).tls_serialize(&mut out),
+        Err(tls_codec::Error::InvalidVectorLength)
+    );
+}
+
+#[test]
+fn serialize_with_limit_checks_before_writing() {
+    let mut out = Vec::new();
+    assert_eq!(
+        WithSaturated {
+            a: 1,
+            saturated: Saturated
+        }
+        .tls_serialize_with_limit(&mut out, 1 << 20),
+        Err(tls_codec::Error::InvalidVectorLength)
+    );
+    assert!(out.is_empty());
+
+    // A value within the limit is serialized as usual, also at exactly the limit.
+    let mut out = Vec::new();
+    assert_eq!(1, 7u8.tls_serialize_with_limit(&mut out, 1).unwrap());
+    assert_eq!(out, [7]);
+    let mut out = Vec::new();
+    assert_eq!(
+        7u16.tls_serialize_with_limit(&mut out, 1),
         Err(tls_codec::Error::InvalidVectorLength)
     );
     assert!(out.is_empty());

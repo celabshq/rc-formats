@@ -208,8 +208,12 @@ pub const fn len_add(a: usize, b: usize) -> usize {
 /// Like [`len_add`], but for contexts that can surface an error: an overflow
 /// becomes [`Error::InvalidVectorLength`], so a wrapped, too-small length is
 /// never written to the wire. One definition on every target.
+///
+/// Not public API: `pub` only because `tls_codec_derive`'s generated
+/// `Serialize` impls call it to sum the number of bytes written.
+#[doc(hidden)]
 #[inline(always)]
-pub(crate) fn checked_len_add(a: usize, b: usize) -> Result<usize, Error> {
+pub fn checked_len_add(a: usize, b: usize) -> Result<usize, Error> {
     a.checked_add(b).ok_or(Error::InvalidVectorLength)
 }
 
@@ -257,6 +261,30 @@ pub trait Serialize: Size {
     #[cfg(feature = "std")]
     fn tls_serialize<W: Write>(&self, writer: &mut W) -> Result<usize, Error>;
 
+    /// Serialize `self` and write it to the `writer`, unless the serialized
+    /// form is longer than `max_len` bytes.
+    ///
+    /// The length is checked once, before anything is written, and an
+    /// oversized value is rejected with [`Error::InvalidVectorLength`].
+    ///
+    /// [`Serialize::tls_serialize`] only rejects lengths that can't be encoded
+    /// in a length field (and sums of lengths that overflow `usize`). A value
+    /// can describe far more data than it occupies in memory, e.g. when it
+    /// refers to the same slice many times, so serializing an untrusted or
+    /// unbounded value with it can exhaust the memory of an in-memory writer.
+    /// Use this function to bound the output instead.
+    #[cfg(feature = "std")]
+    fn tls_serialize_with_limit<W: Write>(
+        &self,
+        writer: &mut W,
+        max_len: usize,
+    ) -> Result<usize, Error> {
+        if self.tls_serialized_len() > max_len {
+            return Err(Error::InvalidVectorLength);
+        }
+        self.tls_serialize(writer)
+    }
+
     /// Serialize `self` and return it as a byte vector.
     #[cfg(feature = "std")]
     fn tls_serialize_detached(&self) -> Result<Vec<u8>, Error> {
@@ -288,6 +316,19 @@ pub trait Serialize: Size {
 pub trait SerializeBytes: Size {
     /// Serialize `self` and return it as a byte vector.
     fn tls_serialize_bytes(&self) -> Result<Vec<u8>, Error>;
+
+    /// Serialize `self` and return it as a byte vector, unless the serialized
+    /// form is longer than `max_len` bytes.
+    ///
+    /// The length is checked once, before anything is allocated, and an
+    /// oversized value is rejected with [`Error::InvalidVectorLength`]. See
+    /// [`Serialize::tls_serialize_with_limit`] for when to use this.
+    fn tls_serialize_bytes_with_limit(&self, max_len: usize) -> Result<Vec<u8>, Error> {
+        if self.tls_serialized_len() > max_len {
+            return Err(Error::InvalidVectorLength);
+        }
+        self.tls_serialize_bytes()
+    }
 }
 
 /// The `Deserialize` trait defines functions to deserialize a byte slice to a

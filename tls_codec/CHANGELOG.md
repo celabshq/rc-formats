@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `Serialize::tls_serialize_with_limit` and `SerializeBytes::tls_serialize_bytes_with_limit`, which reject a value whose serialized form is longer than a caller-chosen limit before writing or allocating anything. A value can describe far more data than it occupies in memory (`Size` counts aliased data once per reference), so use these to bound the output of untrusted or unbounded values.
+
 ### Changed
 - BREAKING: The `tls_codec_derive` macros now reject enums whose `#[repr(...)]` is not `u8`, `u16`, `u32` or `u64` with a compile error. Other reprs could already not derive `TlsSerialize`/`TlsDeserialize` (`tls_codec` has no impls for them), but deriving only `TlsSize` used to be accepted.
 - BREAKING: `U24`'s `TryFrom<usize>` implementation now has the new error type `U24OverflowError` instead of `Error`, and no longer returns `Error::LibraryError` for values that don't fit into 24 bits.
@@ -18,7 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - With the `mls` feature, `DeserializeBytes` of variable-length vectors now rejects length prefixes of 2^30 or more (RFC 9420, 2.1.2), as `Deserialize` already did.
 - Serializing a `TlsVecU*` / `TlsByteVecU*` whose content does not fit its length field now returns `Error::InvalidVectorLength` in debug builds too, instead of panicking on a `debug_assert!`.
 - Serializing a `TlsVecU*` / `SecretTlsVecU*` / `TlsSliceU*` whose elements write a different number of bytes than their `tls_serialized_len` now returns `Error::EncodingError` in debug builds too, instead of panicking on a `debug_assert_eq!`.
-- `tls_codec_derive`: derived `Serialize` / `SerializeBytes` check the serialized length on 64-bit targets too: a saturated `Size` (see above) is `Error::InvalidVectorLength`, and so is a struct's `SerializeBytes` length above `isize::MAX`, which used to panic in `Vec::with_capacity` ("capacity overflow").
+- `tls_codec_derive`: a derived struct `SerializeBytes` whose length is above `isize::MAX` now returns `Error::InvalidVectorLength` instead of panicking in `Vec::with_capacity` ("capacity overflow"). The byte counts summed by derived `Serialize` impls are checked and return `Error::InvalidVectorLength` instead of wrapping. On narrow targets, derived impls no longer compute `Size` up front to detect a saturated length; length prefixes are checked by the vector types that write them, and computing `Size` at every nesting level made serializing nested types quadratic.
 - Deserializing a `TlsVarInt` (and the variable-length vectors) from a `std::io::Read` now retries a read of the first byte that fails with `ErrorKind::Interrupted`, instead of returning an error.
 - I/O errors while writing the output of `Serialize::tls_serialize` are now reported as `Error::EncodingError` instead of `Error::DecodingError` (or `Error::EndOfStream`).
 - Converting an `std::io::Error` into an `Error` no longer formats the I/O error with `Debug`, only its `ErrorKind`. The `Debug` impl of a custom error payload is foreign code, which could panic during the conversion.

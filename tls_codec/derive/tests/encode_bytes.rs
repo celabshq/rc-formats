@@ -412,9 +412,16 @@ enum EnumWithSaturated {
 }
 
 #[test]
-fn saturated_enum_size_is_an_error() {
+fn serialize_bytes_with_limit_checks_before_serializing() {
+    // Derived enum impls don't check `Size` up front (that would make nested
+    // serialization quadratic); a caller bounds the output with a limit.
     assert_eq!(
-        EnumWithSaturated::Saturated(Saturated).tls_serialize_bytes(),
+        EnumWithSaturated::Saturated(Saturated).tls_serialize_bytes_with_limit(1 << 20),
+        Err(tls_codec::Error::InvalidVectorLength)
+    );
+    assert_eq!(vec![7], 7u8.tls_serialize_bytes_with_limit(1).unwrap());
+    assert_eq!(
+        7u16.tls_serialize_bytes_with_limit(1),
         Err(tls_codec::Error::InvalidVectorLength)
     );
 }

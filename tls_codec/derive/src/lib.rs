@@ -988,21 +988,30 @@ fn sum_lengths(terms: &[TokenStream2], base: TokenStream2) -> TokenStream2 {
     }
 }
 
-/// Emits a guard for the top of a `tls_serialize` body that keeps the running
-/// byte count cheap while still refusing to write a truncated length.
+/// Emits statements that serialize each of `values` with the matching entry of
+/// `prefixes` to `writer`, adding the bytes written to the `usize` variable
+/// `written`.
 ///
-/// The `Size::tls_serialized_len` impl saturates (see [`sum_lengths`]), so a
-/// serialized form larger than `usize::MAX` collapses to exactly `usize::MAX`,
-/// on every target (`Size` counts aliased data once per reference). No writer
-/// can take `usize::MAX` bytes, so that value is treated as an overflow
-/// sentinel: we check it once up front and bail with
-/// [`Error::InvalidVectorLength`], which lets the per-field additions below
-/// stay plain and unchecked.
-fn serialize_len_guard() -> TokenStream2 {
+/// The sum is checked (`tls_codec::checked_len_add`), so it can't wrap.
+///
+/// Derived impls deliberately don't check `Size::tls_serialized_len(self)`
+/// up front: they don't write a length prefix themselves, the length
+/// prefixes are checked by the vector types that write them, and computing
+/// `Size` at every nesting level would make serializing nested types
+/// quadratic. Callers that want to bound the output use
+/// `Serialize::tls_serialize_with_limit`, which checks once at the top.
+fn serialize_fields(
+    written: &Ident,
+    prefixes: &[TokenStream2],
+    values: &[TokenStream2],
+) -> TokenStream2 {
     quote! {
-        if tls_codec::Size::tls_serialized_len(self) == usize::MAX {
-            return core::result::Result::Err(tls_codec::Error::InvalidVectorLength);
-        }
+        #(
+            #written = tls_codec::checked_len_add(
+                #written,
+                #prefixes::tls_serialize(#values, writer)?,
+            )?;
+        )*
     }
 }
 
@@ -1126,19 +1135,21 @@ fn impl_serialize(parsed_ast: TlsStruct, svariant: SerializeVariant) -> TokenStr
                 })
                 .collect::<Vec<_>>();
             let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
-            let len_guard = serialize_len_guard();
 
             match svariant {
                 SerializeVariant::Write => {
                     if cfg!(feature = "std") {
+                        let written = Ident::new("written", Span::call_site());
+                        let values = members
+                            .iter()
+                            .map(|member| quote! { &self.#member })
+                            .collect::<Vec<_>>();
+                        let serialize_fields = serialize_fields(&written, &prefixes, &values);
                         quote! {
                             impl #impl_generics tls_codec::Serialize for #ident #ty_generics #where_clause {
                                 fn tls_serialize<W: std::io::Write>(&self, writer: &mut W) -> core::result::Result<usize, tls_codec::Error> {
-                                    #len_guard
                                     let mut written = 0usize;
-                                    #(
-                                        written += #prefixes::tls_serialize(&self.#members, writer)?;
-                                    )*
+                                    #serialize_fields
                                     if cfg!(debug_assertions) {
                                         let expected_written = tls_codec::Size::tls_serialized_len(&self);
                                         debug_assert_eq!(written, expected_written, "Expected to serialize {} bytes but only {} were generated.", expected_written, written);
@@ -1226,11 +1237,18 @@ fn impl_serialize(parsed_ast: TlsStruct, svariant: SerializeVariant) -> TokenStr
                                 .iter()
                                 .map(|p| p.for_trait("Serialize"))
                                 .collect::<Vec<_>>();
+                            let written = Ident::new("__tls_written", Span::call_site());
+                            let values = bindings
+                                .iter()
+                                .map(|binding| quote! { #binding })
+                                .collect::<Vec<_>>();
+                            let serialize_fields = serialize_fields(&written, &prefixes, &values);
                             quote! {
-                                #ident::#variant_id { #(#members: #bindings,)* } => Ok(
-                                    tls_codec::Serialize::tls_serialize(&#discriminant, writer)?
-                                    #(+ #prefixes::tls_serialize(#bindings, writer)?)*
-                                ),
+                                #ident::#variant_id { #(#members: #bindings,)* } => {
+                                    let mut #written = tls_codec::Serialize::tls_serialize(&#discriminant, writer)?;
+                                    #serialize_fields
+                                    Ok(#written)
+                                },
                             }
                         }
                         SerializeVariant::Bytes => {
@@ -1251,7 +1269,6 @@ fn impl_serialize(parsed_ast: TlsStruct, svariant: SerializeVariant) -> TokenStr
                 })
                 .collect();
             let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
-            let len_guard = serialize_len_guard();
 
             match svariant {
                 SerializeVariant::Write => {
@@ -1259,7 +1276,6 @@ fn impl_serialize(parsed_ast: TlsStruct, svariant: SerializeVariant) -> TokenStr
                         quote! {
                             impl #impl_generics tls_codec::Serialize for #ident #ty_generics #where_clause {
                                 fn tls_serialize<W: std::io::Write>(&self, writer: &mut W) -> core::result::Result<usize, tls_codec::Error> {
-                                    #len_guard
                                     #discriminant_constants
                                     match self {
                                         #(#arms)*
@@ -1284,7 +1300,6 @@ fn impl_serialize(parsed_ast: TlsStruct, svariant: SerializeVariant) -> TokenStr
                     quote! {
                         impl #impl_generics tls_codec::SerializeBytes for #ident #ty_generics #where_clause {
                             fn tls_serialize_bytes(&self) -> core::result::Result<Vec<u8>, tls_codec::Error> {
-                                #len_guard
                                 #discriminant_constants
                                 match self {
                                     #(#arms)*
