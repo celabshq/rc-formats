@@ -19,6 +19,7 @@ import Hax
 import TlsCodec.Extraction
 import TlsCodec.Verification.PanicFreedom
 import TlsCodec.Verification.FunctionalCorrectness
+import TlsCodec.Verification.Std.WithLimit
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow Error
@@ -135,6 +136,23 @@ macro_rules | `(tactic| lawful_hyp_aux) => `(tactic| (apply core.option.Option.I
 hypotheses. -/
 macro "lawful_parent " t:ident : tactic =>
   `(tactic| first | (apply $t <;> lawful_hyp) | lawful_hyp)
+
+/-- Close the `tls_serialize_with_limit` field of an impl that keeps the default body, from the
+impl's `Size.Lawful` theorem and the two halves of its `tls_serialize` field
+(`Serialize.tls_serialize_with_limit.of_ser`). -/
+macro "ser_with_limit_combine " sz:ident pf:ident fc:ident : tactic =>
+  `(tactic| (intros
+             apply tls_codec.Serialize.tls_serialize_with_limit.of_ser (by lawful_parent $sz)
+               (by pf_fc_combine $pf $fc) (fun _ _ _ _ => rfl) <;> assumption))
+
+/-- Close the `tls_serialize_bytes_with_limit` field of an impl that keeps the default body, from
+the impl's `Size.Lawful` theorem and the panic freedom of its `tls_serialize_bytes`
+(`SerializeBytes.tls_serialize_bytes_with_limit.of_pf`). -/
+macro "bytes_with_limit_combine " sz:ident pf:ident : tactic =>
+  `(tactic| (intros
+             apply tls_codec.SerializeBytes.tls_serialize_bytes_with_limit.of_pf
+               (by lawful_parent $sz) (fun _ => by apply $pf <;> assumption) (fun _ _ => rfl)
+               <;> assumption))
 
 noncomputable section
 
@@ -2950,6 +2968,7 @@ theorem ArrayU8LEN.Insts.Tls_codecSerializeBytes.Lawful (LEN : Std.Usize) :
   := {
   SizeInstLawful := by lawful_parent ArrayU8LEN.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine ArrayU8LEN.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom ArrayU8LEN.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine ArrayU8LEN.Insts.Tls_codecSize.Lawful ArrayU8LEN.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 /-! ### Option / tuples / PhantomData / Box (primitives.rs) -/
@@ -2962,6 +2981,7 @@ theorem core.option.Option.Insts.Tls_codecSerializeBytes.Lawful
   := {
   SizeInstLawful := by lawful_parent core.option.Option.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine core.option.Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom core.option.Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine core.option.Option.Insts.Tls_codecSize.Lawful core.option.Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem Shared0Option.Insts.Tls_codecSerializeBytes.Lawful
@@ -2972,6 +2992,7 @@ theorem Shared0Option.Insts.Tls_codecSerializeBytes.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0Option.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0Option.Insts.Tls_codecSize.Lawful Shared0Option.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem core.option.Option.Insts.Tls_codecDeserializeBytes.Lawful
@@ -3043,6 +3064,7 @@ theorem core.marker.PhantomData.Insts.Tls_codecSerializeBytes.Lawful
   := {
   SizeInstLawful := by lawful_parent core.marker.PhantomData.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine core.marker.PhantomData.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom core.marker.PhantomData.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine core.marker.PhantomData.Insts.Tls_codecSize.Lawful core.marker.PhantomData.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem Box.Insts.Tls_codecSerializeBytes.Lawful
@@ -3053,6 +3075,7 @@ theorem Box.Insts.Tls_codecSerializeBytes.Lawful
   := {
   SizeInstLawful := by lawful_parent Box.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Box.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Box.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Box.Insts.Tls_codecSize.Lawful Box.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem Box.Insts.Tls_codecDeserializeBytes.Lawful
@@ -3082,6 +3105,7 @@ theorem Shared0U8.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U8.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0U8.Insts.Tls_codecSize.Lawful Shared0U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U8.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3089,6 +3113,7 @@ theorem U8.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent U8.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine U8.Insts.Tls_codecSize.Lawful U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U16.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3104,6 +3129,7 @@ theorem Shared0U16.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U16.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0U16.Insts.Tls_codecSize.Lawful Shared0U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U16.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3111,6 +3137,7 @@ theorem U16.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent U16.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine U16.Insts.Tls_codecSize.Lawful U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U24.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3126,6 +3153,7 @@ theorem Shared0U24.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U24.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0U24.Insts.Tls_codecSize.Lawful Shared0U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U24.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3133,6 +3161,7 @@ theorem U24.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent U24.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine U24.Insts.Tls_codecSize.Lawful U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U32.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3148,6 +3177,7 @@ theorem Shared0U32.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U32.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0U32.Insts.Tls_codecSize.Lawful Shared0U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U32.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3155,6 +3185,7 @@ theorem U32.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent U32.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine U32.Insts.Tls_codecSize.Lawful U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U64.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3170,6 +3201,7 @@ theorem Shared0U64.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U64.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0U64.Insts.Tls_codecSize.Lawful Shared0U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem U64.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3177,6 +3209,7 @@ theorem U64.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent U64.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine U64.Insts.Tls_codecSize.Lawful U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 /-! ### quic_vec (VLBytes, ContentLength, Vec/Slice/Str/String) -/
@@ -3208,6 +3241,7 @@ theorem quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent quic_vec.VLBytes.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine quic_vec.VLBytes.Insts.Tls_codecSize.Lawful quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem Shared0VLBytes.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3216,6 +3250,7 @@ theorem Shared0VLBytes.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0VLBytes.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0VLBytes.Insts.Tls_codecSize.Lawful Shared0VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem Shared0Slice.Insts.Tls_codecSerializeBytes.Lawful
@@ -3226,6 +3261,7 @@ theorem Shared0Slice.Insts.Tls_codecSerializeBytes.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0Slice.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0Slice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0Slice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0Slice.Insts.Tls_codecSize.Lawful Shared0Slice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem Shared0Vec.Insts.Tls_codecSerializeBytes.Lawful
@@ -3236,6 +3272,7 @@ theorem Shared0Vec.Insts.Tls_codecSerializeBytes.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0Vec.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0Vec.Insts.Tls_codecSize.Lawful Shared0Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem alloc.vec.Vec.Insts.Tls_codecSerializeBytes.Lawful
@@ -3246,6 +3283,7 @@ theorem alloc.vec.Vec.Insts.Tls_codecSerializeBytes.Lawful
   := {
   SizeInstLawful := by lawful_parent alloc.vec.Vec.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine alloc.vec.Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom alloc.vec.Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine alloc.vec.Vec.Insts.Tls_codecSize.Lawful alloc.vec.Vec.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem quic_vec.VLBytes.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3272,6 +3310,7 @@ theorem quic_vec.ContentLength.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent quic_vec.ContentLength.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine quic_vec.ContentLength.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom quic_vec.ContentLength.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine quic_vec.ContentLength.Insts.Tls_codecSize.Lawful quic_vec.ContentLength.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3280,6 +3319,7 @@ theorem quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent quic_vec.VLByteSlice.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine quic_vec.VLByteSlice.Insts.Tls_codecSize.Lawful quic_vec.VLByteSlice.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem
@@ -3317,6 +3357,7 @@ theorem alloc.string.String.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent alloc.string.String.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine alloc.string.String.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom alloc.string.String.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine alloc.string.String.Insts.Tls_codecSize.Lawful alloc.string.String.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem Str.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3324,6 +3365,7 @@ theorem Str.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent Str.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Str.Insts.Tls_codecSize.Lawful Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem Shared0Str.Insts.Tls_codecSerializeBytes.Lawful :
@@ -3331,6 +3373,7 @@ theorem Shared0Str.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0Str.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine Shared0Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom Shared0Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine Shared0Str.Insts.Tls_codecSize.Lawful Shared0Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 /-! ### varint -/
@@ -3341,6 +3384,7 @@ theorem varint.TlsVarInt.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent varint.TlsVarInt.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine varint.TlsVarInt.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom varint.TlsVarInt.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine varint.TlsVarInt.Insts.Tls_codecSize.Lawful varint.TlsVarInt.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem varint.TlsVarInt.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3360,6 +3404,7 @@ theorem tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteVecU8.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine tls_vec.TlsByteVecU8.Insts.Tls_codecSize.Lawful tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem tls_vec.TlsByteVecU8.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3377,6 +3422,7 @@ theorem tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteVecU16.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine tls_vec.TlsByteVecU16.Insts.Tls_codecSize.Lawful tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem tls_vec.TlsByteVecU16.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3394,6 +3440,7 @@ theorem tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteVecU24.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine tls_vec.TlsByteVecU24.Insts.Tls_codecSize.Lawful tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem tls_vec.TlsByteVecU24.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3411,6 +3458,7 @@ theorem tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteVecU32.Insts.Tls_codecSize.Lawful
   tls_serialize_bytes_spec := by pf_fc_combine tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_correctness
+  tls_serialize_bytes_with_limit_spec := by bytes_with_limit_combine tls_vec.TlsByteVecU32.Insts.Tls_codecSize.Lawful tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.panic_freedom
 }
 
 theorem tls_vec.TlsByteVecU32.Insts.Tls_codecDeserializeBytes.Lawful :
@@ -3546,6 +3594,7 @@ theorem ArrayU8LEN.Insts.Tls_codecSerialize.Lawful (LEN : Std.Usize) :
   := {
   SizeInstLawful := by lawful_parent ArrayU8LEN.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine ArrayU8LEN.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom ArrayU8LEN.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine ArrayU8LEN.Insts.Tls_codecSize.Lawful ArrayU8LEN.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom ArrayU8LEN.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine ArrayU8LEN.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom ArrayU8LEN.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3568,6 +3617,7 @@ theorem core.option.Option.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent core.option.Option.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine core.option.Option.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom core.option.Option.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine core.option.Option.Insts.Tls_codecSize.Lawful core.option.Option.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom core.option.Option.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine core.option.Option.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom core.option.Option.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3579,6 +3629,7 @@ theorem Shared0Option.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0Option.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0Option.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0Option.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0Option.Insts.Tls_codecSize.Lawful Shared0Option.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0Option.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0Option.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0Option.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3615,6 +3666,7 @@ theorem Pair.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Pair.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Pair.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Pair.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Pair.Insts.Tls_codecSize.Lawful Pair.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Pair.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Pair.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Pair.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3643,6 +3695,7 @@ theorem TupleTUV.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent TupleTUV.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine TupleTUV.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom TupleTUV.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine TupleTUV.Insts.Tls_codecSize.Lawful TupleTUV.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom TupleTUV.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine TupleTUV.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom TupleTUV.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3659,6 +3712,7 @@ theorem Tuple.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Tuple.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Tuple.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Tuple.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Tuple.Insts.Tls_codecSize.Lawful Tuple.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Tuple.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Tuple.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Tuple.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3678,6 +3732,7 @@ theorem core.marker.PhantomData.Insts.Tls_codecSerialize.Lawful (T : Type _) :
   := {
   SizeInstLawful := by lawful_parent core.marker.PhantomData.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine core.marker.PhantomData.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom core.marker.PhantomData.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine core.marker.PhantomData.Insts.Tls_codecSize.Lawful core.marker.PhantomData.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom core.marker.PhantomData.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine core.marker.PhantomData.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom core.marker.PhantomData.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3688,6 +3743,7 @@ theorem Box.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Box.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Box.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Box.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Box.Insts.Tls_codecSize.Lawful Box.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Box.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Box.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Box.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3716,6 +3772,7 @@ theorem U8.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent U8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine U8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine U8.Insts.Tls_codecSize.Lawful U8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine U8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom U8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3724,6 +3781,7 @@ theorem Shared0U8.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0U8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0U8.Insts.Tls_codecSize.Lawful Shared0U8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0U8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0U8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3740,6 +3798,7 @@ theorem U16.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent U16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine U16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine U16.Insts.Tls_codecSize.Lawful U16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine U16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom U16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3748,6 +3807,7 @@ theorem Shared0U16.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0U16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0U16.Insts.Tls_codecSize.Lawful Shared0U16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0U16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0U16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3764,6 +3824,7 @@ theorem U24.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent U24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine U24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine U24.Insts.Tls_codecSize.Lawful U24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine U24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom U24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3772,6 +3833,7 @@ theorem Shared0U24.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0U24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0U24.Insts.Tls_codecSize.Lawful Shared0U24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0U24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0U24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3788,6 +3850,7 @@ theorem U32.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent U32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine U32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine U32.Insts.Tls_codecSize.Lawful U32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine U32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom U32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3796,6 +3859,7 @@ theorem Shared0U32.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0U32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0U32.Insts.Tls_codecSize.Lawful Shared0U32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0U32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0U32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3812,6 +3876,7 @@ theorem U64.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent U64.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine U64.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U64.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine U64.Insts.Tls_codecSize.Lawful U64.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom U64.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine U64.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom U64.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3820,6 +3885,7 @@ theorem Shared0U64.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0U64.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0U64.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U64.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0U64.Insts.Tls_codecSize.Lawful Shared0U64.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0U64.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0U64.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0U64.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3840,6 +3906,7 @@ theorem quic_vec.ContentLength.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent quic_vec.ContentLength.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine quic_vec.ContentLength.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.ContentLength.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine quic_vec.ContentLength.Insts.Tls_codecSize.Lawful quic_vec.ContentLength.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.ContentLength.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine quic_vec.ContentLength.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom quic_vec.ContentLength.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3863,6 +3930,7 @@ theorem alloc.vec.Vec.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent alloc.vec.Vec.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine alloc.vec.Vec.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom alloc.vec.Vec.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine alloc.vec.Vec.Insts.Tls_codecSize.Lawful alloc.vec.Vec.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom alloc.vec.Vec.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine alloc.vec.Vec.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom alloc.vec.Vec.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3875,6 +3943,7 @@ theorem Shared0Slice.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0Slice.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0Slice.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0Slice.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0Slice.Insts.Tls_codecSize.Lawful Shared0Slice.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0Slice.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0Slice.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0Slice.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3883,6 +3952,7 @@ theorem quic_vec.VLBytes.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent quic_vec.VLBytes.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine quic_vec.VLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.VLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine quic_vec.VLBytes.Insts.Tls_codecSize.Lawful quic_vec.VLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.VLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine quic_vec.VLBytes.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom quic_vec.VLBytes.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3891,6 +3961,7 @@ theorem Shared0VLBytes.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0VLBytes.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0VLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0VLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0VLBytes.Insts.Tls_codecSize.Lawful Shared0VLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0VLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0VLBytes.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0VLBytes.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3909,6 +3980,7 @@ theorem quic_vec.VLByteVec.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent quic_vec.VLByteVec.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine quic_vec.VLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.VLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine quic_vec.VLByteVec.Insts.Tls_codecSize.Lawful quic_vec.VLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.VLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine quic_vec.VLByteVec.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom quic_vec.VLByteVec.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3917,6 +3989,7 @@ theorem Shared0VLByteVec.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0VLByteVec.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0VLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0VLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0VLByteVec.Insts.Tls_codecSize.Lawful Shared0VLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0VLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0VLByteVec.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0VLByteVec.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3935,6 +4008,7 @@ theorem Shared0VLByteSlice.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0VLByteSlice.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0VLByteSlice.Insts.Tls_codecSize.Lawful Shared0VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3944,6 +4018,7 @@ theorem quic_vec.VLByteSlice.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent quic_vec.VLByteSlice.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine quic_vec.VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine quic_vec.VLByteSlice.Insts.Tls_codecSize.Lawful quic_vec.VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine quic_vec.VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom quic_vec.VLByteSlice.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3953,6 +4028,7 @@ theorem quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSize.Lawful quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom quic_vec.secret_bytes.SecretVLBytes.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3972,6 +4048,7 @@ theorem
   := {
   SizeInstLawful := by lawful_parent quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSize.Lawful quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom quic_vec.secret_byte_vec.SecretVLByteVec.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3991,6 +4068,7 @@ theorem alloc.string.String.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent alloc.string.String.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine alloc.string.String.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom alloc.string.String.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine alloc.string.String.Insts.Tls_codecSize.Lawful alloc.string.String.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom alloc.string.String.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine alloc.string.String.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom alloc.string.String.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -3999,6 +4077,7 @@ theorem Str.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Str.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Str.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Str.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Str.Insts.Tls_codecSize.Lawful Str.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Str.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Str.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Str.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4007,6 +4086,7 @@ theorem Shared0Str.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0Str.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0Str.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0Str.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0Str.Insts.Tls_codecSize.Lawful Shared0Str.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0Str.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0Str.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0Str.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4029,6 +4109,7 @@ theorem tls_vec.TlsVecU8.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsVecU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsVecU8.Insts.Tls_codecSize.Lawful tls_vec.TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4040,6 +4121,7 @@ theorem Shared0TlsVecU8.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0TlsVecU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsVecU8.Insts.Tls_codecSize.Lawful Shared0TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4062,6 +4144,7 @@ theorem tls_vec.TlsVecU16.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsVecU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsVecU16.Insts.Tls_codecSize.Lawful tls_vec.TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4073,6 +4156,7 @@ theorem Shared0TlsVecU16.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0TlsVecU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsVecU16.Insts.Tls_codecSize.Lawful Shared0TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4095,6 +4179,7 @@ theorem tls_vec.TlsVecU24.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsVecU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsVecU24.Insts.Tls_codecSize.Lawful tls_vec.TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4106,6 +4191,7 @@ theorem Shared0TlsVecU24.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0TlsVecU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsVecU24.Insts.Tls_codecSize.Lawful Shared0TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4128,6 +4214,7 @@ theorem tls_vec.TlsVecU32.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsVecU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsVecU32.Insts.Tls_codecSize.Lawful tls_vec.TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4139,6 +4226,7 @@ theorem Shared0TlsVecU32.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0TlsVecU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsVecU32.Insts.Tls_codecSize.Lawful Shared0TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4161,6 +4249,7 @@ theorem tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteVecU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsByteVecU8.Insts.Tls_codecSize.Lawful tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4170,6 +4259,7 @@ theorem Shared0TlsByteVecU8.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0TlsByteVecU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsByteVecU8.Insts.Tls_codecSize.Lawful Shared0TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsByteVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4188,6 +4278,7 @@ theorem tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteVecU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsByteVecU16.Insts.Tls_codecSize.Lawful tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4197,6 +4288,7 @@ theorem Shared0TlsByteVecU16.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0TlsByteVecU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsByteVecU16.Insts.Tls_codecSize.Lawful Shared0TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsByteVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4215,6 +4307,7 @@ theorem tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteVecU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsByteVecU24.Insts.Tls_codecSize.Lawful tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4224,6 +4317,7 @@ theorem Shared0TlsByteVecU24.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0TlsByteVecU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsByteVecU24.Insts.Tls_codecSize.Lawful Shared0TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsByteVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4242,6 +4336,7 @@ theorem tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteVecU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsByteVecU32.Insts.Tls_codecSize.Lawful tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4251,6 +4346,7 @@ theorem Shared0TlsByteVecU32.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0TlsByteVecU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsByteVecU32.Insts.Tls_codecSize.Lawful Shared0TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsByteVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4276,6 +4372,7 @@ theorem tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.SecretTlsVecU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.SecretTlsVecU8.Insts.Tls_codecSize.Lawful tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4290,6 +4387,7 @@ theorem Shared0SecretTlsVecU8.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0SecretTlsVecU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0SecretTlsVecU8.Insts.Tls_codecSize.Lawful Shared0SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0SecretTlsVecU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4318,6 +4416,7 @@ theorem tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.SecretTlsVecU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.SecretTlsVecU16.Insts.Tls_codecSize.Lawful tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4332,6 +4431,7 @@ theorem Shared0SecretTlsVecU16.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0SecretTlsVecU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0SecretTlsVecU16.Insts.Tls_codecSize.Lawful Shared0SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0SecretTlsVecU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4360,6 +4460,7 @@ theorem tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.SecretTlsVecU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.SecretTlsVecU24.Insts.Tls_codecSize.Lawful tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4374,6 +4475,7 @@ theorem Shared0SecretTlsVecU24.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0SecretTlsVecU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0SecretTlsVecU24.Insts.Tls_codecSize.Lawful Shared0SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0SecretTlsVecU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4402,6 +4504,7 @@ theorem tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.SecretTlsVecU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.SecretTlsVecU32.Insts.Tls_codecSize.Lawful tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4416,6 +4519,7 @@ theorem Shared0SecretTlsVecU32.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0SecretTlsVecU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0SecretTlsVecU32.Insts.Tls_codecSize.Lawful Shared0SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0SecretTlsVecU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4441,6 +4545,7 @@ theorem Shared0TlsByteSliceU8.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0TlsByteSliceU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsByteSliceU8.Insts.Tls_codecSize.Lawful Shared0TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4450,6 +4555,7 @@ theorem tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteSliceU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsByteSliceU8.Insts.Tls_codecSize.Lawful tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsByteSliceU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4459,6 +4565,7 @@ theorem Shared0TlsByteSliceU16.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0TlsByteSliceU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsByteSliceU16.Insts.Tls_codecSize.Lawful Shared0TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4468,6 +4575,7 @@ theorem tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteSliceU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsByteSliceU16.Insts.Tls_codecSize.Lawful tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsByteSliceU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4477,6 +4585,7 @@ theorem Shared0TlsByteSliceU24.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0TlsByteSliceU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsByteSliceU24.Insts.Tls_codecSize.Lawful Shared0TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4486,6 +4595,7 @@ theorem tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteSliceU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsByteSliceU24.Insts.Tls_codecSize.Lawful tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsByteSliceU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4495,6 +4605,7 @@ theorem Shared0TlsByteSliceU32.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent Shared0TlsByteSliceU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsByteSliceU32.Insts.Tls_codecSize.Lawful Shared0TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4504,6 +4615,7 @@ theorem tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsByteSliceU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsByteSliceU32.Insts.Tls_codecSize.Lawful tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsByteSliceU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4517,6 +4629,7 @@ theorem Shared0TlsSliceU8.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0TlsSliceU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsSliceU8.Insts.Tls_codecSize.Lawful Shared0TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4528,6 +4641,7 @@ theorem tls_vec.TlsSliceU8.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsSliceU8.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsSliceU8.Insts.Tls_codecSize.Lawful tls_vec.TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsSliceU8.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4539,6 +4653,7 @@ theorem Shared0TlsSliceU16.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0TlsSliceU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsSliceU16.Insts.Tls_codecSize.Lawful Shared0TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4550,6 +4665,7 @@ theorem tls_vec.TlsSliceU16.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsSliceU16.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsSliceU16.Insts.Tls_codecSize.Lawful tls_vec.TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsSliceU16.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4561,6 +4677,7 @@ theorem Shared0TlsSliceU24.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0TlsSliceU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsSliceU24.Insts.Tls_codecSize.Lawful Shared0TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4572,6 +4689,7 @@ theorem tls_vec.TlsSliceU24.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsSliceU24.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsSliceU24.Insts.Tls_codecSize.Lawful tls_vec.TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsSliceU24.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4583,6 +4701,7 @@ theorem Shared0TlsSliceU32.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent Shared0TlsSliceU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine Shared0TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine Shared0TlsSliceU32.Insts.Tls_codecSize.Lawful Shared0TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom Shared0TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine Shared0TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom Shared0TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4594,6 +4713,7 @@ theorem tls_vec.TlsSliceU32.Insts.Tls_codecSerialize.Lawful
   := {
   SizeInstLawful := by lawful_parent tls_vec.TlsSliceU32.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine tls_vec.TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine tls_vec.TlsSliceU32.Insts.Tls_codecSize.Lawful tls_vec.TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom tls_vec.TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine tls_vec.TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom tls_vec.TlsSliceU32.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 
@@ -4613,6 +4733,7 @@ theorem varint.TlsVarInt.Insts.Tls_codecSerialize.Lawful :
   := {
   SizeInstLawful := by lawful_parent varint.TlsVarInt.Insts.Tls_codecSize.Lawful
   tls_serialize_spec := by pf_fc_combine varint.TlsVarInt.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom varint.TlsVarInt.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
+  tls_serialize_with_limit_spec := by ser_with_limit_combine varint.TlsVarInt.Insts.Tls_codecSize.Lawful varint.TlsVarInt.Insts.Tls_codecSerialize.tls_serialize_spec.panic_freedom varint.TlsVarInt.Insts.Tls_codecSerialize.tls_serialize_spec.functional_correctness
   tls_serialize_detached_spec := by pf_fc_combine varint.TlsVarInt.Insts.Tls_codecSerialize.tls_serialize_detached_spec.panic_freedom varint.TlsVarInt.Insts.Tls_codecSerialize.tls_serialize_detached_spec.functional_correctness
 }
 

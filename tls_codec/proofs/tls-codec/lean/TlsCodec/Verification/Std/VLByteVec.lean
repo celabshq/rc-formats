@@ -7,6 +7,7 @@ Axioms reached (`scripts/axiom_whitelist.txt`): ASSUMED `size_of`. -/
 import TlsCodec.Verification.Std.Misc
 import TlsCodec.Verification.Std.VLBytes
 import TlsCodec.Verification.Std.VecVarInt
+import TlsCodec.Verification.Std.WithLimit
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow Error
@@ -232,6 +233,11 @@ theorem Size.lawful_of_ok {T : Type _} (S : Size T) (h : ∀ x, ∃ sz, S.tls_se
 theorem U8.lawful : Serialize.Lawful Std.U8 U8.Insts.Tls_codecSerialize where
   SizeInstLawful := Size.lawful_of_ok _ fun _ => ⟨_, rfl⟩
   tls_serialize_spec := fun WI hWI x w h => U8.ser_spec WI hWI x w h
+  tls_serialize_with_limit_spec := by
+    intros
+    apply Serialize.tls_serialize_with_limit.of_ser (SI := U8.Insts.Tls_codecSerialize)
+      (Size.lawful_of_ok _ fun _ => ⟨_, rfl⟩)
+      (fun WI hWI x w h => U8.ser_spec WI hWI x w h) (fun _ _ _ _ => rfl) <;> assumption
   tls_serialize_detached_spec := fun x _ => by
     rw [show U8.Insts.Tls_codecSerialize.tls_serialize_detached x =
       Serialize.tls_serialize_detached.default U8.Insts.Tls_codecSerialize x from rfl]

@@ -15,6 +15,12 @@ crates (`Verification/Derive/`), used by the OpenMLS proofs.
   (594), with the `mls` and `std` features, on 64-bit targets (`numBits_eq_64`). No `sorry`.
   A contract `ensures(|_| true)` states panic freedom only: its obligation is that the function
   terminates without panicking.
+- The provided `tls_serialize_with_limit` / `tls_serialize_bytes_with_limit` are proved once,
+  for every impl that keeps the default body (`Verification/Std/WithLimit.lean`,
+  `Verification/Helpers/WithLimitBytes.lean`): from the impl's own `tls_serialize` contract,
+  resp. the panic freedom of its `tls_serialize_bytes`. Their `Lawful` fields are closed with
+  `ser_with_limit_combine` / `bytes_with_limit_combine` instead of a panic-freedom and a
+  functional-correctness theorem per impl.
 - The `std` path is verified for in-memory readers and writers: the `Read` / `Write` laws of
   `Assumptions/MissingCoreModels.lean` hold for `&[u8]`, `Vec<u8>`, `&mut R` and `Take<R>`,
   not for fixed-size buffers, files or sockets.

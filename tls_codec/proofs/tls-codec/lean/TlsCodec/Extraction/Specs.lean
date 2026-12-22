@@ -106,8 +106,74 @@ def Serialize.tls_serialize.post
     else ok false
   | core.result.Result.Err _ => core.result.Result.is_err res
 
+/-- [tls_codec::Serialize::tls_serialize_with_limit::pre]:
+    Source: 'tls_codec/src/lib.rs', lines 293:16-293:35 -/
+@[reducible]
+def Serialize.tls_serialize_with_limit.pre
+  {Self_ : Type _} {W : Type _} (coreiowriteWriteInst : core.io.write.Write W)
+  (SizeInst : Size Self_) (SerializeInst : Serialize Self_) (self_ : Self_)
+  (writer : W) (max_len : Std.Usize) :
+  RustM Bool
+  := do
+  let i ← lift (IScalar.hcast .Usize core.num.Isize.MAX)
+  let v ← spec.io.sink coreiowriteWriteInst writer
+  let i1 ← alloc.vec.Vec.len v
+  let i2 ← i - i1
+  ok (max_len <= i2)
+
+/-- [tls_codec::Serialize::tls_serialize_with_limit::post]:
+    Source: 'tls_codec/src/lib.rs', lines 293:16-293:35 -/
+@[reducible]
+def Serialize.tls_serialize_with_limit.post
+  {Self_ : Type _} {W : Type _} (coreiowriteWriteInst : core.io.write.Write W)
+  (SizeInst : Size Self_) (SerializeInst : Serialize Self_) (self_ : Self_)
+  (writer : W) (max_len : Std.Usize)
+  (p : ((core.result.Result Std.Usize Error) × W)) :
+  RustM Bool
+  := do
+  let (res, writer_future) := p
+  let i ← SizeInst.tls_serialized_len self_
+  if i > max_len
+  then
+    let b ←
+      core.result.Result.Insts.CoreCmpPartialEqResult.eq
+        core.Usize.Insts.CoreCmpPartialEqUsize
+        Error.Insts.CoreCmpPartialEqError res (core.result.Result.Err
+        Error.InvalidVectorLength)
+    if b
+    then
+      let v ← spec.io.sink coreiowriteWriteInst writer_future
+      let s ← alloc.vec.Vec.as_slice v
+      let v1 ← spec.io.sink coreiowriteWriteInst writer
+      let s1 ← alloc.vec.Vec.as_slice v1
+      core.Slice.Insts.CoreCmpPartialEqSlice.eq
+        core.U8.Insts.CoreCmpPartialEqU8 s s1
+    else ok false
+  else
+    let r ← spec.io.encode SerializeInst self_
+    match r with
+    | core.result.Result.Ok bytes =>
+      let i1 ← alloc.vec.Vec.len bytes
+      if i1 = i
+      then
+        let b ←
+          core.result.Result.Insts.CoreCmpPartialEqResult.eq
+            core.Usize.Insts.CoreCmpPartialEqUsize
+            Error.Insts.CoreCmpPartialEqError res (core.result.Result.Ok i1)
+        if b
+        then
+          let v ← spec.io.sink coreiowriteWriteInst writer
+          let s ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v
+          let s1 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref bytes
+          let v1 ← spec.io.sink coreiowriteWriteInst writer_future
+          let s2 ← alloc.vec.Vec.Insts.CoreOpsDerefDerefSlice.deref v1
+          spec.io.is_concat s s1 s2
+        else ok false
+      else ok false
+    | core.result.Result.Err _ => core.result.Result.is_err res
+
 /-- [tls_codec::Serialize::tls_serialize_detached::pre]:
-    Source: 'tls_codec/src/lib.rs', lines 338:4-351:5 -/
+    Source: 'tls_codec/src/lib.rs', lines 355:4-368:5 -/
 @[reducible]
 def Serialize.tls_serialize_detached.pre
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_)
@@ -129,11 +195,11 @@ def Serialize.tls_serialize_detached.post
   then ok true
   else
     core.result.Result.is_ok_and
-      (__5.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool SizeInst
+      (__7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool SizeInst
       SerializeInst) res self_
 
 /-- Lawful structure of trait: [tls_codec::Serialize]
-    Source: 'tls_codec/src/lib.rs', lines 294:0-352:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 294:0-369:1 -/
 structure Serialize.Lawful (Self : Type _) (SerializeInst : Serialize Self) :
   Prop where
   SizeInstLawful : Size.Lawful Self SerializeInst.SizeInst
@@ -147,6 +213,19 @@ structure Serialize.Lawful (Self : Type _) (SerializeInst : Serialize Self) :
     ⦃ ⇓ res =>
       ⌜ (Serialize.tls_serialize.post coreiowriteWriteInst
           SerializeInst.SizeInst SerializeInst self_ writer res).holds ⌝ ⦄
+  tls_serialize_with_limit_spec {W : Type}
+    (coreiowriteWriteInst : core.io.write.Write W)
+    (coreiowriteWriteInstLawful : core.io.write.Write.Lawful W
+      coreiowriteWriteInst) (self_ : Self) (writer : W) (max_len : Std.Usize) :
+    (Serialize.tls_serialize_with_limit.pre coreiowriteWriteInst
+      SerializeInst.SizeInst SerializeInst self_ writer max_len).holds →
+    ⦃ ⌜ True ⌝ ⦄
+    SerializeInst.tls_serialize_with_limit coreiowriteWriteInst self_ writer
+      max_len
+    ⦃ ⇓ res =>
+      ⌜ (Serialize.tls_serialize_with_limit.post coreiowriteWriteInst
+          SerializeInst.SizeInst SerializeInst self_ writer max_len
+          res).holds ⌝ ⦄
   tls_serialize_detached_spec (self_ : Self) :
     (Serialize.tls_serialize_detached.pre SerializeInst.SizeInst SerializeInst
       self_).holds →
@@ -157,7 +236,7 @@ structure Serialize.Lawful (Self : Type _) (SerializeInst : Serialize Self) :
           SerializeInst self_ res).holds ⌝ ⦄
 
 /-- [tls_codec::Deserialize::tls_deserialize::pre]:
-    Source: 'tls_codec/src/lib.rs', lines 397:4-399:20 -/
+    Source: 'tls_codec/src/lib.rs', lines 429:4-431:20 -/
 @[reducible]
 def Deserialize.tls_deserialize.pre
   {Self_ : Type _} {R : Type _} (allocioreadReadInst : alloc.io.read.Read R)
@@ -167,7 +246,7 @@ def Deserialize.tls_deserialize.pre
   ok true
 
 /-- [tls_codec::Deserialize::tls_deserialize::post]:
-    Source: 'tls_codec/src/lib.rs', lines 381:16-381:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 413:16-413:35 -/
 @[reducible]
 def Deserialize.tls_deserialize.post
   {Self_ : Type _} {R : Type _} (allocioreadReadInst : alloc.io.read.Read R)
@@ -181,11 +260,11 @@ def Deserialize.tls_deserialize.post
   then ok true
   else
     core.result.Result.is_ok_and
-      (__7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool
+      (__10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool
       allocioreadReadInst SizeInst DeserializeInst) res (bytes, bytes_future)
 
 /-- [tls_codec::Deserialize::tls_deserialize_exact::pre]:
-    Source: 'tls_codec/src/lib.rs', lines 409:4-421:5 -/
+    Source: 'tls_codec/src/lib.rs', lines 441:4-453:5 -/
 @[reducible]
 def Deserialize.tls_deserialize_exact.pre
   {Self_ : Type _} {T1 : Type _} (SizeInst : Size Self_) (DeserializeInst :
@@ -196,7 +275,7 @@ def Deserialize.tls_deserialize_exact.pre
   ok true
 
 /-- [tls_codec::Deserialize::tls_deserialize_exact::post]:
-    Source: 'tls_codec/src/lib.rs', lines 381:16-381:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 413:16-413:35 -/
 @[reducible]
 def Deserialize.tls_deserialize_exact.post
   {Self_ : Type _} {T1 : Type _} (SizeInst : Size Self_) (DeserializeInst :
@@ -209,11 +288,11 @@ def Deserialize.tls_deserialize_exact.post
   then ok true
   else
     core.result.Result.is_ok_and
-      (__8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool SizeInst
+      (__11.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool SizeInst
       DeserializeInst coreconvertAsRefT1SliceU8Inst) res bytes
 
 /-- Lawful structure of trait: [tls_codec::Deserialize]
-    Source: 'tls_codec/src/lib.rs', lines 382:0-422:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 414:0-454:1 -/
 structure Deserialize.Lawful (Self : Type _) (DeserializeInst : Deserialize
   Self) : Prop where
   SizeInstLawful : Size.Lawful Self DeserializeInst.SizeInst
@@ -240,7 +319,7 @@ structure Deserialize.Lawful (Self : Type _) (DeserializeInst : Deserialize
           DeserializeInst coreconvertAsRefPSliceU8Inst bytes res).holds ⌝ ⦄
 
 /-- [tls_codec::DeserializeBytes::tls_deserialize_bytes::pre]:
-    Source: 'tls_codec/src/lib.rs', lines 442:4-444:20 -/
+    Source: 'tls_codec/src/lib.rs', lines 474:4-476:20 -/
 @[reducible]
 def DeserializeBytes.tls_deserialize_bytes.pre
   {Self_ : Type _} (SizeInst : Size Self_) (DeserializeBytesInst :
@@ -250,7 +329,7 @@ def DeserializeBytes.tls_deserialize_bytes.pre
   ok true
 
 /-- [tls_codec::DeserializeBytes::tls_deserialize_bytes::post]:
-    Source: 'tls_codec/src/lib.rs', lines 427:16-427:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 459:16-459:35 -/
 @[reducible]
 def DeserializeBytes.tls_deserialize_bytes.post
   {Self_ : Type _} (SizeInst : Size Self_) (DeserializeBytesInst :
@@ -263,11 +342,11 @@ def DeserializeBytes.tls_deserialize_bytes.post
   then ok true
   else
     core.result.Result.is_ok_and
-      (__9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool
+      (__12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool
       SizeInst DeserializeBytesInst) res bytes
 
 /-- [tls_codec::DeserializeBytes::tls_deserialize_exact_bytes::pre]:
-    Source: 'tls_codec/src/lib.rs', lines 453:4-464:5 -/
+    Source: 'tls_codec/src/lib.rs', lines 485:4-496:5 -/
 @[reducible]
 def DeserializeBytes.tls_deserialize_exact_bytes.pre
   {Self_ : Type _} (SizeInst : Size Self_) (DeserializeBytesInst :
@@ -277,7 +356,7 @@ def DeserializeBytes.tls_deserialize_exact_bytes.pre
   ok true
 
 /-- [tls_codec::DeserializeBytes::tls_deserialize_exact_bytes::post]:
-    Source: 'tls_codec/src/lib.rs', lines 427:16-427:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 459:16-459:35 -/
 @[reducible]
 def DeserializeBytes.tls_deserialize_exact_bytes.post
   {Self_ : Type _} (SizeInst : Size Self_) (DeserializeBytesInst :
@@ -290,11 +369,11 @@ def DeserializeBytes.tls_deserialize_exact_bytes.post
   then ok true
   else
     core.result.Result.is_ok_and
-      (__10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool SizeInst
+      (__13.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool SizeInst
       DeserializeBytesInst) res bytes
 
 /-- Lawful structure of trait: [tls_codec::DeserializeBytes]
-    Source: 'tls_codec/src/lib.rs', lines 428:0-465:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 460:0-497:1 -/
 structure DeserializeBytes.Lawful (Self : Type _) (DeserializeBytesInst :
   DeserializeBytes Self) : Prop where
   SizeInstLawful : Size.Lawful Self DeserializeBytesInst.SizeInst
@@ -318,7 +397,7 @@ structure DeserializeBytes.Lawful (Self : Type _) (DeserializeBytesInst :
           res).holds ⌝ ⦄
 
 /-- [tls_codec::SerializeBytes::tls_serialize_bytes::pre]:
-    Source: 'tls_codec/src/lib.rs', lines 363:4-363:60 -/
+    Source: 'tls_codec/src/lib.rs', lines 380:4-380:60 -/
 @[reducible]
 def SerializeBytes.tls_serialize_bytes.pre
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeBytesInst : SerializeBytes
@@ -328,7 +407,7 @@ def SerializeBytes.tls_serialize_bytes.pre
   ok true
 
 /-- [tls_codec::SerializeBytes::tls_serialize_bytes::post]:
-    Source: 'tls_codec/src/lib.rs', lines 358:16-358:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 375:16-375:35 -/
 @[reducible]
 def SerializeBytes.tls_serialize_bytes.post
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeBytesInst : SerializeBytes
@@ -341,11 +420,59 @@ def SerializeBytes.tls_serialize_bytes.post
   then ok true
   else
     core.result.Result.is_ok_and
-      (__6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool SizeInst
+      (__8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool SizeInst
       SerializeBytesInst) res self_
 
+/-- [tls_codec::SerializeBytes::tls_serialize_bytes_with_limit::pre]:
+    Source: 'tls_codec/src/lib.rs', lines 403:4-408:5 -/
+@[reducible]
+def SerializeBytes.tls_serialize_bytes_with_limit.pre
+  {Self_ : Type _} (SizeInst : Size Self_) (SerializeBytesInst : SerializeBytes
+  Self_) (self_ : Self_) (max_len : Std.Usize) :
+  RustM Bool
+  := do
+  ok true
+
+/-- [tls_codec::SerializeBytes::tls_serialize_bytes_with_limit::post]:
+    Source: 'tls_codec/src/lib.rs', lines 375:16-375:35 -/
+@[reducible]
+def SerializeBytes.tls_serialize_bytes_with_limit.post
+  {Self_ : Type _} (SizeInst : Size Self_) (SerializeBytesInst : SerializeBytes
+  Self_) (self_ : Self_) (max_len : Std.Usize)
+  (res : core.result.Result (alloc.vec.Vec Std.U8) Error) :
+  RustM Bool
+  := do
+  let i ← SizeInst.tls_serialized_len self_
+  if i > max_len
+  then
+    match res with
+    | core.result.Result.Ok _ => ok false
+    | core.result.Result.Err e =>
+      match e with
+      | Error.EncodingError _ => ok false
+      | Error.InvalidVectorLength => ok true
+      | Error.InvalidWriteLength _ => ok false
+      | Error.InvalidInput => ok false
+      | Error.DecodingError _ => ok false
+      | Error.EndOfStream => ok false
+      | Error.TrailingData => ok false
+      | Error.UnknownValue _ => ok false
+      | Error.LibraryError => ok false
+  else
+    let r ← SerializeBytesInst.tls_serialize_bytes self_
+    match r with
+    | core.result.Result.Ok bytes =>
+      match res with
+      | core.result.Result.Ok out =>
+        let s ← alloc.vec.Vec.as_slice out
+        let s1 ← alloc.vec.Vec.as_slice bytes
+        core.Slice.Insts.CoreCmpPartialEqSlice.eq
+          core.U8.Insts.CoreCmpPartialEqU8 s s1
+      | core.result.Result.Err _ => ok false
+    | core.result.Result.Err _ => core.result.Result.is_err res
+
 /-- Lawful structure of trait: [tls_codec::SerializeBytes]
-    Source: 'tls_codec/src/lib.rs', lines 359:0-377:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 376:0-409:1 -/
 structure SerializeBytes.Lawful (Self : Type _) (SerializeBytesInst :
   SerializeBytes Self) : Prop where
   SizeInstLawful : Size.Lawful Self SerializeBytesInst.SizeInst
@@ -357,6 +484,15 @@ structure SerializeBytes.Lawful (Self : Type _) (SerializeBytesInst :
     ⦃ ⇓ res =>
       ⌜ (SerializeBytes.tls_serialize_bytes.post SerializeBytesInst.SizeInst
           SerializeBytesInst self_ res).holds ⌝ ⦄
+  tls_serialize_bytes_with_limit_spec (self_ : Self) (max_len : Std.Usize) :
+    (SerializeBytes.tls_serialize_bytes_with_limit.pre
+      SerializeBytesInst.SizeInst SerializeBytesInst self_ max_len).holds →
+    ⦃ ⌜ True ⌝ ⦄
+    SerializeBytesInst.tls_serialize_bytes_with_limit self_ max_len
+    ⦃ ⇓ res =>
+      ⌜ (SerializeBytes.tls_serialize_bytes_with_limit.post
+          SerializeBytesInst.SizeInst SerializeBytesInst self_ max_len
+          res).holds ⌝ ⦄
 
 /-- [tls_codec::spec::RoundTrip::round_trip::pre]:
     Source: 'tls_codec/src/spec.rs', lines 34:0-34:22 -/
@@ -877,7 +1013,7 @@ def checked_alloc_len.spec (a : Std.Usize) (b : Std.Usize) : Prop :=
   ⦃ ⇓ res => ⌜ (checked_alloc_len.post a b res).holds ⌝ ⦄
 
 /-- [tls_codec::append_checked::post]:
-    Source: 'tls_codec/src/lib.rs', lines 553:38-559:6 -/
+    Source: 'tls_codec/src/lib.rs', lines 585:38-591:6 -/
 @[reducible]
 def append_checked.post
   (out : alloc.vec.Vec Std.U8) (piece : alloc.vec.Vec Std.U8)
@@ -1591,7 +1727,7 @@ def varint.calculate_value.spec (byte : Std.U8) : Prop :=
   ⦃ ⇓ res => ⌜ (varint.calculate_value.post byte res).holds ⌝ ⦄
 
 /-- [tls_codec::{tls_codec::U24}::from_be_bytes::post]:
-    Source: 'tls_codec/src/lib.rs', lines 473:16-473:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 505:16-505:35 -/
 @[reducible]
 def U24.from_be_bytes.post
   (bytes : Array Std.U8 3#usize) (res : U24) : RustM Bool := do
@@ -1605,7 +1741,7 @@ def U24.from_be_bytes.spec (bytes : Array Std.U8 3#usize) : Prop :=
   ⦃ ⇓ res => ⌜ (U24.from_be_bytes.post bytes res).holds ⌝ ⦄
 
 /-- [tls_codec::{tls_codec::U24}::to_be_bytes::post]:
-    Source: 'tls_codec/src/lib.rs', lines 473:16-473:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 505:16-505:35 -/
 @[reducible]
 def U24.to_be_bytes.post
   (self_ : U24) (res : Array Std.U8 3#usize) : RustM Bool := do
@@ -1618,7 +1754,7 @@ def U24.to_be_bytes.spec (self : U24) : Prop :=
   ⦃ ⇓ res => ⌜ (U24.to_be_bytes.post self res).holds ⌝ ⦄
 
 /-- [tls_codec::{impl core::convert::From<tls_codec::U24> for usize}::from::post]:
-    Source: 'tls_codec/src/lib.rs', lines 494:16-494:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 526:16-526:35 -/
 @[reducible]
 def Usize.Insts.CoreConvertFromU24.from.post
   (value : U24) (res : Std.Usize) : RustM Bool := do
@@ -1643,7 +1779,7 @@ def Usize.Insts.CoreConvertFromU24.from.spec (value : U24) : Prop :=
   ⦃ ⇓ res => ⌜ (Usize.Insts.CoreConvertFromU24.from.post value res).holds ⌝ ⦄
 
 /-- [tls_codec::{impl core::convert::TryFrom<usize, tls_codec::U24OverflowError> for tls_codec::U24}::try_from::post]:
-    Source: 'tls_codec/src/lib.rs', lines 522:16-522:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 554:16-554:35 -/
 @[reducible]
 def U24.Insts.CoreConvertTryFromUsizeU24OverflowError.try_from.post
   (value : Std.Usize) (res : core.result.Result U24 U24OverflowError) :

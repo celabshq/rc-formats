@@ -36,7 +36,7 @@ theorem Deserialize.Lawful.exact_slice {T : Type _} {DI : Deserialize T}
   apply holds_imp hr
   simp only [tls_codec.Deserialize.tls_deserialize_exact.post, core.result.Result.is_err]
   mvcgen [core.result.Result.is_ok_and, hsz,
-    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once,
+    __11.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once,
     core.Shared0T.Insts.CoreConvertAsRef, core.Slice.Insts.CoreConvertAsRefSlice.as_ref]
   rename_i _ l hl; intro hd; simp only [decide_eq_true_eq] at hd; rw [hd, hl, Slice.len_val]
 

@@ -71,11 +71,11 @@ theorem DeserializeBytes.exact_default_fc {Self : Type _} (inst : DeserializeByt
         subst this
         simp only [DeserializeBytes.tls_deserialize_bytes.post, core.result.Result.is_err,
           core.result.Result.is_ok_and,
-          __9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool,
-          __9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
+          __12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool,
+          __12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
           DeserializeBytes.tls_deserialize_exact_bytes.post,
-          __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool,
-          __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once, hl,
+          __13.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool,
+          __13.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once, hl,
           core.slice.Slice.ends_with_u8_eq] at hp ⊢
         have hz : (↑rem : List U8).length = 0 := by
           have := congrArg UScalar.val h0
@@ -153,7 +153,7 @@ theorem DeserializeBytes.post_ok {Self : Type _} (SizeInst : Size Self) (inst : 
     | div => rw [hc] at this; exact this.elim
   simp only [DeserializeBytes.tls_deserialize_bytes.post, core.result.Result.is_err,
     core.result.Result.is_ok_and,
-    __9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
+    __12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
     hl, core.slice.Slice.ends_with_u8_eq]
   simp [hn, hadd, RustM.holds, hsuf]
   have hle : (rem.val.length ≤ bytes.val.length) := by omega
@@ -194,7 +194,7 @@ theorem SerializeBytes.post_ok {Self : Type _} (SizeInst : Size Self) (inst : Se
     rw [hl, hl']
   simp only [SerializeBytes.tls_serialize_bytes.post, core.result.Result.is_err,
     core.result.Result.is_ok_and,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once, hl, hn]
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once, hl, hn]
   have he : Slice.len (out : Slice Std.U8) = n := by
     apply UScalar.eq_of_val_eq
     simpa [Slice.len_val, Slice.length] using hout
@@ -256,7 +256,7 @@ theorem SerializeBytes.post_ok_elim {Self : Type _} (SizeInst : Size Self) (inst
     rw [hl, hl']
   simp only [SerializeBytes.tls_serialize_bytes.post, core.result.Result.is_err,
     core.result.Result.is_ok_and,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once, hl] at h
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once, hl] at h
   cases hn : SizeInst.tls_serialized_len self_ with
   | ok n =>
     refine ⟨n, rfl, ?_⟩
@@ -290,7 +290,7 @@ theorem DeserializeBytes.post_ok_suffix {Self : Type _} (SizeInst : Size Self)
       = ok false := by
     simp only [DeserializeBytes.tls_deserialize_bytes.post, core.result.Result.is_err,
       core.result.Result.is_ok_and,
-      __9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
+      __12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
       hl, core.slice.Slice.ends_with_u8_eq, hsuf, decide_false, Aeneas.Std.bind_ok, Aeneas.Std.bind_tc_ok]
     split <;> simp_all
   rw [hpost] at h
@@ -308,7 +308,7 @@ theorem DeserializeBytes.post_ok_elim {Self : Type _} (SizeInst : Size Self) (in
   have hsuf := DeserializeBytes.post_ok_suffix SizeInst inst bytes v rem h
   simp only [DeserializeBytes.tls_deserialize_bytes.post, core.result.Result.is_err,
     core.result.Result.is_ok_and,
-    __9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
+    __12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
     hl, core.slice.Slice.ends_with_u8_eq, hsuf, decide_true, Aeneas.Std.bind_ok, Aeneas.Std.bind_tc_ok,
     if_true] at h
   cases hn : SizeInst.tls_serialized_len v with
@@ -402,7 +402,7 @@ theorem DeserializeBytes.post_of_len {Self : Type _} (SizeInst : Size Self) (ins
         DeserializeBytes.post_len SizeInst inst bytes (.Ok (v, rem)) := by
       simp only [DeserializeBytes.tls_deserialize_bytes.post, DeserializeBytes.post_len,
         core.result.Result.is_err, core.result.Result.is_ok_and,
-        __9.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
+        __12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once,
         DeserializeBytes.PostLen.call_once, core.slice.Slice.ends_with_u8_eq, hsuf, decide_true,
         Aeneas.Std.bind_ok, Aeneas.Std.bind_tc_ok, if_true]
       simp [hsuf]

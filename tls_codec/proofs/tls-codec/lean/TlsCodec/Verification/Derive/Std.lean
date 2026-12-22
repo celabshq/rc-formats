@@ -10,6 +10,7 @@ Obligations: none in TlsCodec; the downstream projects' `std` derive obligations
 Axioms reached (`scripts/axiom_whitelist.txt`): ASSUMED `size_of`, `size_of_U16`. -/
 import TlsCodec.Verification.Derive.Bytes
 import TlsCodec.Verification.Std.IntsWrappers
+import TlsCodec.Verification.Std.WithLimit
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow Error
@@ -388,9 +389,14 @@ macro_rules
 
 theorem Serialize.Lawful.of_serSpec {T : Type _} {SI : Serialize T} (hS : Size.Lawful T SI.SizeInst)
     (h : ∀ x, SerSpec SI x)
-    (hdet : ∀ x, SI.tls_serialize_detached x = Serialize.tls_serialize_detached.default SI x) :
+    (hdet : ∀ x, SI.tls_serialize_detached x = Serialize.tls_serialize_detached.default SI x)
+    (hlim : ∀ {W : Type} (WI : core.io.write.Write W) (x : T) (w : W) (m : Std.Usize),
+      SI.tls_serialize_with_limit WI x w m = Serialize.tls_serialize_with_limit.default SI WI x w m :=
+      by intros; rfl) :
     Serialize.Lawful T SI :=
   ⟨hS, fun WI hWI x w hpre => h x _ WI hWI w hpre,
+    fun WI hWI x w m hpre => Serialize.tls_serialize_with_limit.of_ser hS
+      (fun WI hWI x w hpre => h x _ WI hWI w hpre) hlim WI hWI x w m hpre,
     fun x _ => by rw [hdet]; exact SerSpec.detached (h x) ⟨_, size_ok hS x⟩⟩
 
 theorem Deserialize.Lawful.of_deSpec {T : Type _} {DI : Deserialize T} (hS : Size.Lawful T DI.SizeInst)
@@ -442,12 +448,20 @@ theorem ser_lawful_of_runs {T : Type _} (SI : Serialize T) (hS : Size.Lawful T S
     (out : T → Option (List Std.U8))
     (h : ∀ x, ∃ sz, SI.SizeInst.tls_serialized_len x = ok sz ∧
       (sz.val ≤ imax → ∀ b, out x = some b → b.length = sz.val) ∧ SerRuns SI x sz (out x))
-    (hdet : ∀ x, SI.tls_serialize_detached x = Serialize.tls_serialize_detached.default SI x) :
+    (hdet : ∀ x, SI.tls_serialize_detached x = Serialize.tls_serialize_detached.default SI x)
+    (hlim : ∀ {W : Type} (WI : core.io.write.Write W) (x : T) (w : W) (m : Std.Usize),
+      SI.tls_serialize_with_limit WI x w m = Serialize.tls_serialize_with_limit.default SI WI x w m :=
+      by intros; rfl) :
     Serialize.Lawful T SI where
   SizeInstLawful := hS
   tls_serialize_spec WI hWI x w hpre := by
     obtain ⟨sz, hsz, hlen, hr⟩ := h x
     exact Serialize.tls_serialize_spec_of_runs' SI x sz hsz (out x) hlen hr WI hWI w hpre
+  tls_serialize_with_limit_spec WI hWI x w m hpre := Serialize.tls_serialize_with_limit.of_ser hS
+    (fun WI hWI x w hpre => by
+      obtain ⟨sz, hsz, hlen, hr⟩ := h x
+      exact Serialize.tls_serialize_spec_of_runs' SI x sz hsz (out x) hlen hr WI hWI w hpre)
+    hlim WI hWI x w m hpre
   tls_serialize_detached_spec x _ := by
     obtain ⟨sz, hsz, hlen, hr⟩ := h x
     rw [hdet]
@@ -479,12 +493,15 @@ theorem encOut_of_runs {T : Type _} (SI : Serialize T) (x : T) (sz : Std.Usize) 
 theorem ser_lawful_of_some {T : Type _} (SI : Serialize T) (hS : Size.Lawful T SI.SizeInst)
     (h : ∀ x, ∃ sz b, SI.SizeInst.tls_serialized_len x = ok sz ∧ sz.val ≤ imax ∧
       b.length = sz.val ∧ SerRuns SI x sz (some b))
-    (hdet : ∀ x, SI.tls_serialize_detached x = Serialize.tls_serialize_detached.default SI x) :
+    (hdet : ∀ x, SI.tls_serialize_detached x = Serialize.tls_serialize_detached.default SI x)
+    (hlim : ∀ {W : Type} (WI : core.io.write.Write W) (x : T) (w : W) (m : Std.Usize),
+      SI.tls_serialize_with_limit WI x w m = Serialize.tls_serialize_with_limit.default SI WI x w m :=
+      by intros; rfl) :
     Serialize.Lawful T SI :=
   ser_lawful_of_runs SI hS (encOut SI) (fun x => by
     obtain ⟨sz, b, hsz, hroom, hl, hr⟩ := h x
     rw [encOut_of_runs SI x sz b hr hroom]
-    exact ⟨sz, hsz, fun _ b' hb' => by cases hb'; exact hl, hr⟩) hdet
+    exact ⟨sz, hsz, fun _ b' hb' => by cases hb'; exact hl, hr⟩) hdet hlim
 
 /-- The `?` re-wrapping of a delegated serializer call is the call itself. -/
 theorem try_reroll {W : Type} (m : RustM (core.result.Result Std.Usize tls_codec.Error × W)) :

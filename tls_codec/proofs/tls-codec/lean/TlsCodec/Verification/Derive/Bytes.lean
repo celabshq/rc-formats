@@ -724,7 +724,11 @@ macro_rules
 syntax "derive_ser_lawful " term:max " [" Lean.Parser.Tactic.simpArg,* "]" " [" term,* "]" : tactic
 macro_rules
   | `(tactic| derive_ser_lawful $sz [$ds,*] [$ls,*]) =>
-    `(tactic| (refine ⟨$sz, ?_⟩; derive_ser [$ds,*] [$ls,*]))
+    `(tactic| (
+      refine ⟨$sz, ?hs, tls_codec.SerializeBytes.tls_serialize_bytes_with_limit.of_pf $sz
+        (fun x => triple_post_mono (?hs x (pre_holds_of_ok_true rfl)) fun _ _ => trivial)
+        (fun _ _ => rfl)⟩
+      case hs => derive_ser [$ds,*] [$ls,*]))
 
 /-- `DeserializeBytes.Lawful` of a derived impl, from its `Size.Lawful` theorem `sz`; the
 provided `tls_deserialize_exact_bytes` follows from `tls_deserialize_bytes`. -/

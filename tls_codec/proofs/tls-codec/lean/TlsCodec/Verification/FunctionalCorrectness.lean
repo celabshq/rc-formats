@@ -5176,7 +5176,7 @@ theorem ArrayU8LEN.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functi
   simp only [SerializeBytes.tls_serialize_bytes.post]
   rintro ⟨v, rfl, hv⟩
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     ArrayU8LEN.Insts.Tls_codecSize.tls_serialized_len]
   all_goals (try simp only [core.result.Result.Ok.injEq] at *)
   all_goals (try subst_vars)
@@ -5404,7 +5404,7 @@ theorem core.marker.PhantomData.Insts.Tls_codecSerializeBytes.tls_serialize_byte
   mvcgen [core.marker.PhantomData.Insts.Tls_codecSerializeBytes.tls_serialize_bytes]
   simp only [SerializeBytes.tls_serialize_bytes.post]
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     core.marker.PhantomData.Insts.Tls_codecSize.tls_serialized_len]
   all_goals (try simp only [core.result.Result.Ok.injEq] at *)
   all_goals (try subst_vars)
@@ -5497,7 +5497,7 @@ theorem Shared0U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functio
   mvcgen [Shared0U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes]
   simp only [SerializeBytes.tls_serialize_bytes.post]
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U8.Insts.Tls_codecSize.tls_serialized_len, U8.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5514,7 +5514,7 @@ theorem U8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_cor
   simp only [SerializeBytes.tls_serialize_bytes.post]
   rintro ⟨v, rfl, hv⟩
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U8.Insts.Tls_codecSize.tls_serialized_len, U8.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5556,7 +5556,7 @@ theorem Shared0U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functi
   mvcgen [Shared0U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes]
   simp only [SerializeBytes.tls_serialize_bytes.post]
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U16.Insts.Tls_codecSize.tls_serialized_len, U16.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5573,7 +5573,7 @@ theorem U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_co
   simp only [SerializeBytes.tls_serialize_bytes.post]
   rintro ⟨v, rfl, hv⟩
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U16.Insts.Tls_codecSize.tls_serialized_len, U16.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5615,7 +5615,7 @@ theorem Shared0U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functi
   mvcgen [Shared0U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes, U24.to_be_bytes]
   simp only [SerializeBytes.tls_serialize_bytes.post]
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U24.Insts.Tls_codecSize.tls_serialized_len, U24.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5632,7 +5632,7 @@ theorem U24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_co
   simp only [SerializeBytes.tls_serialize_bytes.post]
   rintro ⟨v, rfl, hv⟩
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U24.Insts.Tls_codecSize.tls_serialized_len, U24.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5674,7 +5674,7 @@ theorem Shared0U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functi
   mvcgen [Shared0U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes]
   simp only [SerializeBytes.tls_serialize_bytes.post]
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U32.Insts.Tls_codecSize.tls_serialized_len, U32.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5691,7 +5691,7 @@ theorem U32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_co
   simp only [SerializeBytes.tls_serialize_bytes.post]
   rintro ⟨v, rfl, hv⟩
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U32.Insts.Tls_codecSize.tls_serialized_len, U32.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5733,7 +5733,7 @@ theorem Shared0U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functi
   mvcgen [Shared0U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes]
   simp only [SerializeBytes.tls_serialize_bytes.post]
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U64.Insts.Tls_codecSize.tls_serialized_len, U64.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5750,7 +5750,7 @@ theorem U64.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_co
   simp only [SerializeBytes.tls_serialize_bytes.post]
   rintro ⟨v, rfl, hv⟩
   mvcgen [core.result.Result.is_ok_and_spec,
-    __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     Shared0U64.Insts.Tls_codecSize.tls_serialized_len, U64.Insts.Tls_codecSize.tls_serialized_len]
   simp only [core.result.Result.Ok.injEq] at *
   subst_vars
@@ -5875,7 +5875,7 @@ theorem Shared0VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.fu
   by_cases hl : self_.vec.val.length ≤ 2 ^ 30 - 1
   · obtain ⟨out, rfl, hout⟩ := h1 hl
     mvcgen [core.result.Result.is_ok_and_spec,
-      __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+      __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       Shared0VLBytes.Insts.Tls_codecSize.tls_serialized_len, quic_vec.VLBytes.serialized_len_char]
     all_goals (simp only [core.result.Result.Ok.injEq] at *; subst_vars)
     simp only [decide_eq_true_eq]
@@ -6058,7 +6058,7 @@ theorem quic_vec.ContentLength.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
     show (do let a ← SerializeBytes.tls_serialize_bytes.post quic_vec.ContentLength.Insts.Tls_codecSerializeBytes.SizeInst quic_vec.ContentLength.Insts.Tls_codecSerializeBytes self_ (core.result.Result.Ok v); pure (a = true)).holds
     simp only [SerializeBytes.tls_serialize_bytes.post]
     mvcgen [core.result.Result.is_ok_and_spec,
-      __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+      __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       quic_vec.ContentLength.Insts.Tls_codecSize.tls_serialized_len,
       varint.TlsVarInt.Insts.Tls_codecSize.tls_serialized_len, varint.TlsVarInt.bytes_len_spec]
     rename_i b hb1 hb2 t hok blen hbl len hlc
@@ -6178,7 +6178,7 @@ theorem alloc.string.String.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_sp
   by_cases hl : b.val.length ≤ 2 ^ 30 - 1
   · obtain ⟨out, rfl, hout⟩ := h1 hl
     mvcgen [core.result.Result.is_ok_and_spec,
-      __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+      __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       alloc.string.String.Insts.Tls_codecSize.tls_serialized_len, Shared0Slice.size_U8_char]
     simp only [core.result.Result.Ok.injEq] at *
     subst_vars
@@ -6207,7 +6207,7 @@ theorem Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functional_co
   by_cases hl : b.val.length ≤ 2 ^ 30 - 1
   · obtain ⟨out, rfl, hout⟩ := h1 hl
     mvcgen [core.result.Result.is_ok_and_spec,
-      __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+      __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       Str.Insts.Tls_codecSize.tls_serialized_len, Shared0Slice.size_U8_char]
     simp only [core.result.Result.Ok.injEq] at *
     subst_vars
@@ -6233,7 +6233,7 @@ theorem Shared0Str.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_spec.functi
   by_cases hl : b.val.length ≤ 2 ^ 30 - 1
   · obtain ⟨out, rfl, hout⟩ := h1 hl
     mvcgen [core.result.Result.is_ok_and_spec,
-      __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+      __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       Shared0Str.Insts.Tls_codecSize.tls_serialized_len, Shared0Slice.size_U8_char]
     simp only [core.result.Result.Ok.injEq] at *
     subst_vars
@@ -6313,7 +6313,7 @@ theorem tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_s
     obtain ⟨hl, hb⟩ := hP out rfl
     show (do let a ← SerializeBytes.tls_serialize_bytes.post tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes.SizeInst tls_vec.TlsByteVecU8.Insts.Tls_codecSerializeBytes self_ (core.result.Result.Ok out); pure (a = true)).holds
     simp only [SerializeBytes.tls_serialize_bytes.post]
-    mvcgen [core.result.Result.is_ok_and_spec, __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    mvcgen [core.result.Result.is_ok_and_spec, __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       alloc.vec.Vec.len_spec, tls_vec.TlsByteVecU8.serialized_len_char]
     all_goals (simp only [core.result.Result.Ok.injEq] at *; subst_vars)
     · scalar_tac
@@ -6408,7 +6408,7 @@ theorem tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_
     obtain ⟨hl, hb⟩ := hP out rfl
     show (do let a ← SerializeBytes.tls_serialize_bytes.post tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes.SizeInst tls_vec.TlsByteVecU16.Insts.Tls_codecSerializeBytes self_ (core.result.Result.Ok out); pure (a = true)).holds
     simp only [SerializeBytes.tls_serialize_bytes.post]
-    mvcgen [core.result.Result.is_ok_and_spec, __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    mvcgen [core.result.Result.is_ok_and_spec, __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       alloc.vec.Vec.len_spec, tls_vec.TlsByteVecU16.serialized_len_char]
     all_goals (simp only [core.result.Result.Ok.injEq] at *; subst_vars)
     · scalar_tac
@@ -6503,7 +6503,7 @@ theorem tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_
     have hl := hP out rfl
     show (do let a ← SerializeBytes.tls_serialize_bytes.post tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes.SizeInst tls_vec.TlsByteVecU24.Insts.Tls_codecSerializeBytes self_ (core.result.Result.Ok out); pure (a = true)).holds
     simp only [SerializeBytes.tls_serialize_bytes.post]
-    mvcgen [core.result.Result.is_ok_and_spec, __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    mvcgen [core.result.Result.is_ok_and_spec, __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       alloc.vec.Vec.len_spec, tls_vec.TlsByteVecU24.serialized_len_char]
     all_goals (simp only [core.result.Result.Ok.injEq] at *; subst_vars)
     · scalar_tac
@@ -6594,7 +6594,7 @@ theorem tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes.tls_serialize_bytes_
     obtain ⟨hl, hb⟩ := hP out rfl
     show (do let a ← SerializeBytes.tls_serialize_bytes.post tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes.SizeInst tls_vec.TlsByteVecU32.Insts.Tls_codecSerializeBytes self_ (core.result.Result.Ok out); pure (a = true)).holds
     simp only [SerializeBytes.tls_serialize_bytes.post]
-    mvcgen [core.result.Result.is_ok_and_spec, __6.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    mvcgen [core.result.Result.is_ok_and_spec, __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
       alloc.vec.Vec.len_spec, tls_vec.TlsByteVecU32.serialized_len_char]
     all_goals (simp only [core.result.Result.Ok.injEq] at *; subst_vars)
     · scalar_tac

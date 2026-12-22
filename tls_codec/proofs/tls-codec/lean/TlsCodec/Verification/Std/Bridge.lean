@@ -229,8 +229,8 @@ theorem Serialize.tls_serialize_detached.post_ok {T : Type _} (SI : Serialize T)
     (Serialize.tls_serialize_detached.post SI.SizeInst SI x (.Ok w)).holds := by
   simp only [Serialize.tls_serialize_detached.post, core.result.Result.is_err, RustM.holds]
   mvcgen [core.result.Result.is_ok_and, he, alloc.vec.Vec.as_slice,
-    __5.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
-    __5.ensures.closure.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
+    __7.ensures.closure.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once,
     slice_eq_U8_spec]
   rename_i _ r hr
   rw [hr, hw]; simp
@@ -379,7 +379,7 @@ theorem Deserialize.tls_deserialize_spec_of_runs {T : Type _} (DI : Deserialize 
     have hv := law.adv_view r n hn
     have hl := alloc.io.read.Read.view_le RI r
     mvcgen [core.result.Result.is_err, core.result.Result.is_ok_and, spec.io.advanced,
-      spec.io.stream, __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once, hsz]
+      spec.io.stream, __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once, hsz]
     · rename_i _ _ l hl1 l' hl2 s hs
       simp only [decide_eq_true_eq]
       apply UScalar.eq_of_val_eq
@@ -408,7 +408,7 @@ theorem Deserialize.tls_deserialize.post_elim {T : Type _} {R : Type} (DI : Dese
   | fail _ =>
     obtain ⟨q, hq, hqt⟩ := Aeneas.Std.triple_iff_exists_ok.mp h
     simp [Deserialize.tls_deserialize.post, core.result.Result.is_err, core.result.Result.is_ok_and,
-      __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once, spec.io.advanced,
+      __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once, spec.io.advanced,
       spec.io.stream, hsz, Functor.map] at hq
     split at hq
     · simp [CoreModels.alloc.vec.Vec.len, rust_primitives.sequence.seq_len] at hq
@@ -416,7 +416,7 @@ theorem Deserialize.tls_deserialize.post_elim {T : Type _} {R : Type} (DI : Dese
   | div =>
     obtain ⟨q, hq, hqt⟩ := Aeneas.Std.triple_iff_exists_ok.mp h
     simp [Deserialize.tls_deserialize.post, core.result.Result.is_err, core.result.Result.is_ok_and,
-      __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once, spec.io.advanced,
+      __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once, spec.io.advanced,
       spec.io.stream, hsz, Functor.map] at hq
     split at hq
     · simp [CoreModels.alloc.vec.Vec.len, rust_primitives.sequence.seq_len] at hq
@@ -427,7 +427,7 @@ theorem Deserialize.tls_deserialize.post_elim {T : Type _} {R : Type} (DI : Dese
       partial_triple_of_ok fun n hn => by rw [hsz] at hn; obtain rfl := RustM.ok_injective hn; rfl
     simp only [Deserialize.tls_deserialize.post, core.result.Result.is_err]
     mvcgen [core.result.Result.is_ok_and, spec.io.advanced, spec.io.stream, hS,
-      __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once]
+      __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once]
     · rename_i _ hadv l hl l2 hl2 _ hsz' s hs
       intro hdec
       simp only [decide_eq_true_eq] at hdec hadv
@@ -450,7 +450,7 @@ theorem Deserialize.tls_deserialize_exact.post_ok {T : Type _} {T1 : Type} (DI :
     (Deserialize.tls_deserialize_exact.post DI.SizeInst DI AI bytes (.Ok val)).holds := by
   simp only [Deserialize.tls_deserialize_exact.post, core.result.Result.is_err, RustM.holds]
   mvcgen [core.result.Result.is_ok_and, hsz, hs,
-    __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once]
+    __11.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once]
   rename_i _ l hl'
   simp only [decide_eq_true_eq]
   apply UScalar.eq_of_val_eq

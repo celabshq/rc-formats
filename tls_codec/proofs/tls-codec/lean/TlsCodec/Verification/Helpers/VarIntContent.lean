@@ -5,6 +5,7 @@ Obligations: none directly; the bytes-path halves of `PanicFreedom.lean` /
 `FunctionalCorrectness.lean` use them.
 Axioms reached (`scripts/axiom_whitelist.txt`): ASSUMED `size_of`, `size_of_U16`. -/
 import TlsCodec.Verification.Helpers.SliceSerGen
+import TlsCodec.Verification.Helpers.WithLimitBytes
 open CoreModels Aeneas
 open Aeneas.Std hiding namespace core alloc
 open RustM ControlFlow Error
@@ -602,6 +603,9 @@ theorem U16.serialize_lawful : SerializeBytes.Lawful Std.U16 U16.Insts.Tls_codec
     rintro r ⟨v, rfl, hv⟩
     refine SerializeBytes.post_ok _ _ _ v 2#usize rfl ?_
     rw [hv]; simpa using (Aeneas.Std.core.num.U16.to_be_bytes x).property
+  tls_serialize_bytes_with_limit_spec :=
+    SerializeBytes.tls_serialize_bytes_with_limit.of_pf U16.size_lawful
+      (fun x => triple_post_mono (U16_serialize_char x) fun _ _ => trivial) (fun _ _ => rfl)
 
 theorem U16.deserialize_post (b : Slice Std.U8) :
     ⦃ ⌜ True ⌝ ⦄ U16.Insts.Tls_codecDeserializeBytes.tls_deserialize_bytes b
