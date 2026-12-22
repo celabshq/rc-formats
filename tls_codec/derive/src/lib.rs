@@ -1260,7 +1260,7 @@ fn impl_serialize(parsed_ast: TlsStruct, svariant: SerializeVariant) -> TokenStr
                             quote! {
                                 #ident::#variant_id { #(#members: #bindings,)* } => {
                                     let mut discriminant_out = tls_codec::SerializeBytes::tls_serialize_bytes(&#discriminant)?;
-                                    #(discriminant_out.append(&mut #prefixes::tls_serialize_bytes(#bindings)?);)*
+                                    #(tls_codec::append_checked(&mut discriminant_out, #prefixes::tls_serialize_bytes(#bindings)?)?;)*
                                     Ok(discriminant_out)
                                 },
                             }

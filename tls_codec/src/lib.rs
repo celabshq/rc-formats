@@ -242,6 +242,25 @@ pub(crate) fn checked_alloc_len(a: usize, b: usize) -> Result<usize, Error> {
     checked_capacity(a.saturating_add(b))
 }
 
+/// Appends `piece` to `out`, unless the result would be longer than a [`Vec`]
+/// can be (`isize::MAX`), which is [`Error::InvalidVectorLength`].
+///
+/// [`Vec::append`] *panics* on such an overflow. Checking each append, in
+/// constant time, bounds the output without computing its length up front:
+/// the derived `SerializeBytes` impls of enums use this instead of checking
+/// `Size::tls_serialized_len`, which at every nesting level would make
+/// serializing nested types quadratic.
+///
+/// Not public API: `pub` only because `tls_codec_derive`'s generated
+/// `SerializeBytes` impls call it.
+#[doc(hidden)]
+#[inline(always)]
+pub fn append_checked(out: &mut Vec<u8>, mut piece: Vec<u8>) -> Result<(), Error> {
+    checked_capacity(checked_len_add(out.len(), piece.len())?)?;
+    out.append(&mut piece);
+    Ok(())
+}
+
 /// The `Size` trait needs to be implemented by any struct that should be
 /// efficiently serialized.
 /// This allows to collect the length of a serialized structure before allocating
