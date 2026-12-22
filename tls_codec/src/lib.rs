@@ -329,6 +329,23 @@ pub trait Serialize: Size {
     /// unbounded value with it can exhaust the memory of an in-memory writer.
     /// Use this function to bound the output instead.
     #[cfg(feature = "std")]
+    #[cfg_attr(all(hax, feature = "std"), hax_lib::requires(
+        max_len <= isize::MAX as usize - crate::spec::io::sink(writer).len()))]
+    #[cfg_attr(all(hax, feature = "std"), hax_lib::ensures(|res|
+        if self.tls_serialized_len() > max_len {
+            res == Err(Error::InvalidVectorLength)
+                && crate::spec::io::sink(future(writer)).as_slice()
+                    == crate::spec::io::sink(writer).as_slice()
+        } else {
+            match crate::spec::io::encode(self) {
+                Ok(bytes) => bytes.len() == self.tls_serialized_len()
+                    && res == Ok(bytes.len())
+                    && crate::spec::io::is_concat(
+                        &crate::spec::io::sink(writer), &bytes,
+                        &crate::spec::io::sink(future(writer))),
+                Err(_) => res.is_err(),
+            }
+        }))]
     fn tls_serialize_with_limit<W: Write>(
         &self,
         writer: &mut W,
@@ -378,6 +395,21 @@ pub trait SerializeBytes: Size {
     /// The length is checked once, before anything is allocated, and an
     /// oversized value is rejected with [`Error::InvalidVectorLength`]. See
     /// [`Serialize::tls_serialize_with_limit`] for when to use this.
+    #[cfg_attr(hax, hax_lib::ensures(|res|
+        if self.tls_serialized_len() > max_len {
+            match res {
+                Err(Error::InvalidVectorLength) => true,
+                _ => false,
+            }
+        } else {
+            match self.tls_serialize_bytes() {
+                Ok(bytes) => match res {
+                    Ok(out) => out.as_slice() == bytes.as_slice(),
+                    Err(_) => false,
+                },
+                Err(_) => res.is_err(),
+            }
+        }))]
     fn tls_serialize_bytes_with_limit(&self, max_len: usize) -> Result<Vec<u8>, Error> {
         if self.tls_serialized_len() > max_len {
             return Err(Error::InvalidVectorLength);
