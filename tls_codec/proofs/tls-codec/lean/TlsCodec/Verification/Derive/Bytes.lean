@@ -56,13 +56,16 @@ theorem vec_append_spec_partial {T : Type _} (a b : alloc.vec.Vec T) :
 /-! ## The crate's length helper
 
 The derived `Size` sums go through `tls_codec::len_add` (extracted, its specs theorems), restated
-here in the flat form of the field facts. The derived serializers append with
-`tls_codec::append_checked` (`append_checked_flat`, `Helpers/AppendChecked.lean`), the `std` ones sum the bytes written
-with `tls_codec::checked_len_add` (`checked_len_add_flat` below). -/
+here in the flat form of the field facts. The derived struct serializers reserve their output
+after an `expected_out` guard and append with `Vec::append` (`vec_append_spec` above); the
+derived enum serializers append with `tls_codec::append_checked` (`append_checked_flat`,
+`Helpers/AppendChecked.lean`); the `std` ones sum the bytes written with
+`tls_codec::checked_len_add` (`checked_len_add_flat` below). -/
 
 /-- `len_add`: total; the exact sum when it fits, `usize::MAX` otherwise (from `len_add_spec` and
-`len_add_spec_sat`, theorems). The fit condition comes from the `Ok`s of the serializer's
-`append_checked` calls (`AppOk`), which bound the fields' lengths. -/
+`len_add_spec_sat`, theorems). The fit condition comes from the struct serializer's
+`expected_out` guard, resp. the `Ok`s of the enum serializer's `append_checked` calls (`AppOk`),
+which bound the fields' lengths. -/
 theorem len_add_flat (a b : Std.Usize) :
     ⦃ ⌜ True ⌝ ⦄ len_add a b
     ⦃ ⇓ r => ⌜ (a.val + b.val ≤ Std.Usize.max → r.val = a.val + b.val) ∧
@@ -534,7 +537,8 @@ macro_rules
     let hs ← haves ns ls fun l => `(ser_spec $l)
     let hm ← haves ms ls fun l => `(size_spec (SerializeBytes.Lawful.SizeInstLawful $l))
     let xs ← mvArgs ds.getElems ms
-    let ys ← mvArgs ds.getElems (ns ++ ms ++ #[Lean.mkIdent ``append_checked_flat])
+    let ys ← mvArgs ds.getElems (ns ++ ms ++ #[Lean.mkIdent ``vec_with_capacity_spec,
+      Lean.mkIdent ``vec_append_spec, Lean.mkIdent ``append_checked_flat])
     `(tactic| (
       intro x _
       $hs:tactic
@@ -656,7 +660,8 @@ macro_rules
     let hm ← haves ms ls fun l =>
       `(size_spec (SerializeBytes.Lawful.SizeInstLawful (spec.RoundTrip.Lawful.SerializeBytesInstLawful $l)))
     let hk ← haves ks ls fun l => `(dec_spec (spec.RoundTrip.Lawful.DeserializeBytesInstLawful $l))
-    let ys ← mvArgs ds.getElems (ns ++ ms ++ #[Lean.mkIdent ``append_checked_flat])
+    let ys ← mvArgs ds.getElems (ns ++ ms ++ #[Lean.mkIdent ``vec_with_capacity_spec,
+      Lean.mkIdent ``vec_append_spec_partial, Lean.mkIdent ``append_checked_flat])
     let zs ← mvArgs es.getElems ks
     `(tactic| (
       refine ⟨$sl, $dl, $el, fun x rest hpre =>
@@ -694,7 +699,8 @@ macro_rules
           (spec.RoundTrip.Lawful.SerializeBytesInstLawful (spec.NonEmpty.Lawful.RoundTripInstLawful $l))))
       else `(size_spec (SerializeBytes.Lawful.SizeInstLawful $l))
     let hp ← haves ps szs pure
-    let ys ← mvArgs ds.getElems (ns ++ ms ++ ps ++ #[Lean.mkIdent ``append_checked_flat])
+    let ys ← mvArgs ds.getElems (ns ++ ms ++ ps ++ #[Lean.mkIdent ``vec_with_capacity_spec,
+      Lean.mkIdent ``vec_append_spec_partial, Lean.mkIdent ``append_checked_flat])
     `(tactic| (
       refine ne_of_pos _ $rl (fun _ => rfl) fun x => ?_
       $hn:tactic

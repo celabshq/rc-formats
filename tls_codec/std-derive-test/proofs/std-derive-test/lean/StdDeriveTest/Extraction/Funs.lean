@@ -277,46 +277,58 @@ def Pair2.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
   (self : Pair2) :
   RustM (core.result.Result (alloc.vec.Vec Std.U8) tls_codec.Error)
   := do
-  let out ← alloc.vec.Vec.new Std.U8
-  let r ←
-    tls_codec.quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
-      self.kem_output
-  let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    let (r1, out1) ← tls_codec.append_checked out val
-    let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
-    match cf1 with
-    | core.ops.control_flow.ControlFlow.Continue _ =>
-      let r2 ←
+  let expected_out ← Shared0Pair2.Insts.Tls_codecSize.tls_serialized_len self
+  let i ← lift (IScalar.hcast .Usize core.num.Isize.MAX)
+  if expected_out > i
+  then ok (core.result.Result.Err tls_codec.Error.InvalidVectorLength)
+  else
+    let out ← alloc.vec.Vec.with_capacity Std.U8 expected_out
+    let r ←
+      tls_codec.quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+        self.kem_output
+    let cf ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r
+    match cf with
+    | core.ops.control_flow.ControlFlow.Continue val =>
+      let (out1, _) ← alloc.vec.Vec.append out val
+      let r1 ←
         tls_codec.U16.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
           self.tag
-      let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
-      match cf2 with
+      let cf1 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r1
+      match cf1 with
       | core.ops.control_flow.ControlFlow.Continue val1 =>
-        let (r3, out2) ← tls_codec.append_checked out1 val1
-        let cf3 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r3
-        match cf3 with
-        | core.ops.control_flow.ControlFlow.Continue _ =>
-          let r4 ←
-            tls_codec.quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
-              self.ciphertext
-          let cf4 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r4
-          match cf4 with
-          | core.ops.control_flow.ControlFlow.Continue val2 =>
-            let (r5, out3) ← tls_codec.append_checked out2 val2
-            let cf5 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r5
-            match cf5 with
-            | core.ops.control_flow.ControlFlow.Continue _ =>
-              ok (core.result.Result.Ok out3)
-            | core.ops.control_flow.ControlFlow.Break residual =>
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-                (alloc.vec.Vec Std.U8) (core.convert.From.Blanket
-                tls_codec.Error) residual
-          | core.ops.control_flow.ControlFlow.Break residual =>
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-              (alloc.vec.Vec Std.U8) (core.convert.From.Blanket
-              tls_codec.Error) residual
+        let (out2, _) ← alloc.vec.Vec.append out1 val1
+        let r2 ←
+          tls_codec.quic_vec.VLBytes.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
+            self.ciphertext
+        let cf2 ← core.result.Result.Insts.CoreOpsTry_traitTry.branch r2
+        match cf2 with
+        | core.ops.control_flow.ControlFlow.Continue val2 =>
+          let (out3, _) ← alloc.vec.Vec.append out2 val2
+          let i1 ← alloc.vec.Vec.len out3
+          if i1 != expected_out
+          then
+            let a ←
+              core.fmt.rt.Argument.new_display core.Usize.Insts.CoreFmtDisplay
+                expected_out
+            let a1 ←
+              core.fmt.rt.Argument.new_display core.Usize.Insts.CoreFmtDisplay
+                i1
+            let a2 ←
+              core.fmt.Arguments.new
+                (Array.make 60#usize [
+                  22#u8, 69#u8, 120#u8, 112#u8, 101#u8, 99#u8, 116#u8, 101#u8,
+                  100#u8, 32#u8, 116#u8, 111#u8, 32#u8, 115#u8, 101#u8, 114#u8,
+                  105#u8, 97#u8, 108#u8, 105#u8, 122#u8, 101#u8, 32#u8, 192#u8,
+                  16#u8, 32#u8, 98#u8, 121#u8, 116#u8, 101#u8, 115#u8, 32#u8,
+                  98#u8, 117#u8, 116#u8, 32#u8, 111#u8, 110#u8, 108#u8, 121#u8,
+                  32#u8, 192#u8, 16#u8, 32#u8, 119#u8, 101#u8, 114#u8, 101#u8,
+                  32#u8, 103#u8, 101#u8, 110#u8, 101#u8, 114#u8, 97#u8, 116#u8,
+                  101#u8, 100#u8, 46#u8, 0#u8
+                  ]) (Array.make 2#usize [ a, a1 ])
+            let s ← alloc.fmt.format a2
+            let s1 ← core.hint.must_use s
+            ok (core.result.Result.Err (tls_codec.Error.EncodingError s1))
+          else ok (core.result.Result.Ok out3)
         | core.ops.control_flow.ControlFlow.Break residual =>
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
             (alloc.vec.Vec Std.U8) (core.convert.From.Blanket tls_codec.Error)
@@ -329,10 +341,6 @@ def Pair2.Insts.Tls_codecSerializeBytes.tls_serialize_bytes
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
         (alloc.vec.Vec Std.U8) (core.convert.From.Blanket tls_codec.Error)
         residual
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResultNeverE.from_residual
-      (alloc.vec.Vec Std.U8) (core.convert.From.Blanket tls_codec.Error)
-      residual
 
 /-- Trait implementation: [std_derive_test::{impl tls_codec::SerializeBytes for std_derive_test::Pair2}]
     Source: 'tls_codec/std-derive-test/src/lib.rs', lines 14:54-14:71 -/

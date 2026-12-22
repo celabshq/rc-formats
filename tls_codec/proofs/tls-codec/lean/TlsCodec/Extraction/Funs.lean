@@ -32,7 +32,7 @@ noncomputable section
 namespace tls_codec
 
 /-- [tls_codec::checked_capacity]:
-    Source: 'tls_codec/src/lib.rs', lines 255:0-260:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 265:0-270:1 -/
 def checked_capacity
   (len : Std.Usize) : RustM (core.result.Result Std.Usize Error) := do
   let i ← lift (IScalar.hcast .Usize core.num.Isize.MAX)
@@ -41,7 +41,7 @@ def checked_capacity
   else ok (core.result.Result.Ok len)
 
 /-- [tls_codec::Serialize::tls_serialize_detached]:
-    Source: 'tls_codec/src/lib.rs', lines 355:4-368:5
+    Source: 'tls_codec/src/lib.rs', lines 365:4-378:5
     Visibility: public -/
 @[trait_default]
 def Serialize.tls_serialize_detached.default
@@ -92,7 +92,7 @@ def Serialize.tls_serialize_detached.default
       (alloc.vec.Vec Std.U8) (core.convert.From.Blanket Error) residual
 
 /-- [tls_codec::Serialize::tls_serialize_with_limit]:
-    Source: 'tls_codec/src/lib.rs', lines 339:4-348:5
+    Source: 'tls_codec/src/lib.rs', lines 349:4-358:5
     Visibility: public -/
 @[trait_default]
 def Serialize.tls_serialize_with_limit.default
@@ -121,14 +121,10 @@ def ArrayU8LEN.Insts.Tls_codecSize (LEN : Std.Usize) : Size (Array Std.U8 LEN)
   tls_serialized_len := ArrayU8LEN.Insts.Tls_codecSize.tls_serialized_len
 }
 
-/-- [tls_codec::write_all::{impl core::ops::function::FnOnce<(core::io::error::Error,), tls_codec::Error> for tls_codec::write_all::{closure}<W>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 148:17-148:78 -/
-def write_all.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
-  {W : Type _} (coreiowriteWriteInst : core.io.write.Write W)
-  (c : write_all.closure W) (tupled_args : core.io.error.Error) :
-  RustM Error
-  := do
-  let args ← core.io.error.Error.kind tupled_args
+/-- [tls_codec::write_error]:
+    Source: 'tls_codec/src/lib.rs', lines 157:0-159:1 -/
+def write_error (e : core.io.error.Error) : RustM Error := do
+  let args ← core.io.error.Error.kind e
   let a ←
     core.fmt.rt.Argument.new_debug core.io.error.ErrorKind.Insts.CoreFmtDebug
       args
@@ -142,19 +138,24 @@ def write_all.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
   let s1 ← core.hint.must_use s
   ok (Error.EncodingError s1)
 
-/-- Trait implementation: [tls_codec::write_all::{impl core::ops::function::FnOnce<(core::io::error::Error,), tls_codec::Error> for tls_codec::write_all::{closure}<W>}]
-    Source: 'tls_codec/src/lib.rs', lines 148:17-148:78 -/
+/-- [tls_codec::{impl core::ops::function::FnOnce<(core::io::error::Error,), tls_codec::Error> for tls_codec::write_error}::call_once]:
+    Source: 'tls_codec/src/lib.rs', lines 157:0-159:1 -/
+def P.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
+  (state : core.io.error.Error → RustM Error) (args : core.io.error.Error) :
+  RustM Error
+  := do
+  write_error args
+
+/-- Trait implementation: [tls_codec::{impl core::ops::function::FnOnce<(core::io::error::Error,), tls_codec::Error> for tls_codec::write_error}]
+    Source: 'tls_codec/src/lib.rs', lines 157:0-159:1 -/
 @[reducible]
-def write_all.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError {W : Type _}
-  (coreiowriteWriteInst : core.io.write.Write W) : core.ops.function.FnOnce
-  (write_all.closure W) core.io.error.Error Error := {
-  call_once :=
-    write_all.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
-    coreiowriteWriteInst
+def P.Insts.CoreOpsFunctionFnOnceTupleErrorError : core.ops.function.FnOnce
+  (core.io.error.Error → RustM Error) core.io.error.Error Error := {
+  call_once := P.Insts.CoreOpsFunctionFnOnceTupleErrorError.call_once
 }
 
 /-- [tls_codec::write_all]:
-    Source: 'tls_codec/src/lib.rs', lines 142:0-149:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 146:0-151:1 -/
 def write_all
   {W : Type _} (coreiowriteWriteInst : core.io.write.Write W) (writer : W)
   (bytes : Slice Std.U8) :
@@ -162,9 +163,8 @@ def write_all
   := do
   let (r, writer1) ← coreiowriteWriteInst.write_all writer bytes
   let r1 ←
-    core.result.Result.map_err
-      (write_all.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError
-      coreiowriteWriteInst) r ()
+    core.result.Result.map_err P.Insts.CoreOpsFunctionFnOnceTupleErrorError r
+      (write_error)
   ok (r1, writer1)
 
 /-- [tls_codec::arrays::{impl tls_codec::Serialize for [u8; LEN]}::tls_serialize]:
@@ -204,7 +204,7 @@ impl_def ArrayU8LEN.Insts.Tls_codecSerialize (LEN : Std.Usize) : Serialize
 }
 
 /-- [tls_codec::Deserialize::tls_deserialize_exact]:
-    Source: 'tls_codec/src/lib.rs', lines 441:4-453:5
+    Source: 'tls_codec/src/lib.rs', lines 451:4-463:5
     Visibility: public -/
 @[trait_default]
 def Deserialize.tls_deserialize_exact.default
@@ -964,7 +964,7 @@ def
 }
 
 /-- [tls_codec::DeserializeBytes::tls_deserialize_exact_bytes]:
-    Source: 'tls_codec/src/lib.rs', lines 485:4-496:5
+    Source: 'tls_codec/src/lib.rs', lines 495:4-506:5
     Visibility: public -/
 @[trait_default]
 def DeserializeBytes.tls_deserialize_exact_bytes.default
@@ -1061,7 +1061,7 @@ impl_def ArrayU8LEN.Insts.Tls_codecDeserializeBytes (LEN : Std.Usize) :
 }
 
 /-- [tls_codec::SerializeBytes::tls_serialize_bytes_with_limit]:
-    Source: 'tls_codec/src/lib.rs', lines 403:4-408:5
+    Source: 'tls_codec/src/lib.rs', lines 413:4-418:5
     Visibility: public -/
 @[trait_default]
 def SerializeBytes.tls_serialize_bytes_with_limit.default
@@ -1166,11 +1166,11 @@ def Error.Insts.CoreErrorError : core.error.Error Error := {
 }
 
 /-- [tls_codec::MAX_PREALLOC]
-    Source: 'tls_codec/src/lib.rs', lines 156:0-156:44 -/
+    Source: 'tls_codec/src/lib.rs', lines 166:0-166:44 -/
 @[global_simps, irreducible] def MAX_PREALLOC : Std.Usize := 4096#usize
 
 /-- [tls_codec::read_bytes_bounded]:
-    Source: 'tls_codec/src/lib.rs', lines 169:0-189:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 179:0-199:1 -/
 def read_bytes_bounded
   {R : Type _} (allocioreadReadInst : alloc.io.read.Read R) (reader : R)
   (len : Std.Usize) :
@@ -1211,13 +1211,13 @@ def read_bytes_bounded
       ok (r1, reader1)
 
 /-- [tls_codec::len_add]:
-    Source: 'tls_codec/src/lib.rs', lines 206:0-208:1
+    Source: 'tls_codec/src/lib.rs', lines 216:0-218:1
     Visibility: public -/
 def len_add (a : Std.Usize) (b : Std.Usize) : RustM Std.Usize := do
   core.num.Usize.saturating_add a b
 
 /-- [tls_codec::checked_len_add]:
-    Source: 'tls_codec/src/lib.rs', lines 218:0-220:1
+    Source: 'tls_codec/src/lib.rs', lines 228:0-230:1
     Visibility: public -/
 def checked_len_add
   (a : Std.Usize) (b : Std.Usize) :
@@ -1227,7 +1227,7 @@ def checked_len_add
   core.option.Option.ok_or o Error.InvalidVectorLength
 
 /-- [tls_codec::checked_content_length]: loop body 0:
-    Source: 'tls_codec/src/lib.rs', lines 1:0-240:5 -/
+    Source: 'tls_codec/src/lib.rs', lines 1:0-250:5 -/
 @[rust_loop_body]
 def checked_content_length_loop.body
   {T : Type _} (SizeInst : Size T) (elements : Slice T) (sum : Std.Usize)
@@ -1248,7 +1248,7 @@ def checked_content_length_loop.body
   else ok (done (sum, core.option.Option.None))
 
 /-- [tls_codec::checked_content_length]: loop 0:
-    Source: 'tls_codec/src/lib.rs', lines 1:0-240:5 -/
+    Source: 'tls_codec/src/lib.rs', lines 1:0-250:5 -/
 @[rust_loop]
 def checked_content_length_loop
   {T : Type _} (SizeInst : Size T) (elements : Slice T) (sum : Std.Usize)
@@ -1261,7 +1261,7 @@ def checked_content_length_loop
     (sum, i)
 
 /-- [tls_codec::checked_content_length]:
-    Source: 'tls_codec/src/lib.rs', lines 227:0-245:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 237:0-255:1 -/
 def checked_content_length
   {T : Type _} (SizeInst : Size T) (elements : Slice T) :
   RustM (core.result.Result Std.Usize Error)
@@ -1273,7 +1273,7 @@ def checked_content_length
   | core.option.Option.Some e => ok (core.result.Result.Err e)
 
 /-- [tls_codec::checked_alloc_len]:
-    Source: 'tls_codec/src/lib.rs', lines 274:0-276:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 284:0-286:1 -/
 def checked_alloc_len
   (a : Std.Usize) (b : Std.Usize) :
   RustM (core.result.Result Std.Usize Error)
@@ -1301,7 +1301,7 @@ def spec.io.encode
       (alloc.vec.Vec Std.U8) (core.convert.From.Blanket Error) residual
 
 /-- [tls_codec::_#4::ensures::{impl core::ops::function::FnOnce<(usize,), bool> for tls_codec::_#4::ensures::{closure}<'_0, Self_, W>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 302:29-302:61 -/
+    Source: 'tls_codec/src/lib.rs', lines 312:29-312:61 -/
 def __4.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   {Self_ : Type _} {W : Type _} (coreiowriteWriteInst : core.io.write.Write W)
   (SizeInst : Size Self_) (SerializeInst : Serialize Self_)
@@ -1312,7 +1312,7 @@ def __4.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool.call_once
   ok (tupled_args = i)
 
 /-- Trait implementation: [tls_codec::_#4::ensures::{impl core::ops::function::FnOnce<(usize,), bool> for tls_codec::_#4::ensures::{closure}<'_0, Self_, W>}]
-    Source: 'tls_codec/src/lib.rs', lines 302:29-302:61 -/
+    Source: 'tls_codec/src/lib.rs', lines 312:29-312:61 -/
 @[reducible]
 def __4.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {Self_ :
   Type _} {W : Type _} (coreiowriteWriteInst : core.io.write.Write W) (SizeInst
@@ -1324,7 +1324,7 @@ def __4.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleUsizeBool {Self_ :
 }
 
 /-- [tls_codec::_#7::ensures::{closure}::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#7::ensures::{closure}::{closure}<'_0, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 354:23-354:68 -/
+    Source: 'tls_codec/src/lib.rs', lines 364:23-364:68 -/
 def
   __7.ensures.closure.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_)
@@ -1338,7 +1338,7 @@ def
     s1
 
 /-- Trait implementation: [tls_codec::_#7::ensures::{closure}::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#7::ensures::{closure}::{closure}<'_0, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 354:23-354:68 -/
+    Source: 'tls_codec/src/lib.rs', lines 364:23-364:68 -/
 @[reducible]
 def __7.ensures.closure.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_) :
@@ -1350,7 +1350,7 @@ def __7.ensures.closure.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool
 }
 
 /-- [tls_codec::_#7::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#7::ensures::{closure}<'_0, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 353:25-354:69 -/
+    Source: 'tls_codec/src/lib.rs', lines 363:25-364:69 -/
 def __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_)
   (c : __7.ensures.closure Self_) (tupled_args : alloc.vec.Vec Std.U8) :
@@ -1362,7 +1362,7 @@ def __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
     SizeInst SerializeInst) r tupled_args
 
 /-- Trait implementation: [tls_codec::_#7::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#7::ensures::{closure}<'_0, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 353:25-354:69 -/
+    Source: 'tls_codec/src/lib.rs', lines 363:25-364:69 -/
 @[reducible]
 def __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool {Self_ :
   Type _} (SizeInst : Size Self_) (SerializeInst : Serialize Self_) :
@@ -1374,7 +1374,7 @@ def __7.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool {Self_ :
 }
 
 /-- [tls_codec::_#8::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#8::ensures::{closure}<'_0, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 375:16-375:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 385:16-385:35 -/
 def __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (SerializeBytesInst : SerializeBytes
   Self_) (c : __8.ensures.closure Self_) (tupled_args : alloc.vec.Vec Std.U8) :
@@ -1385,7 +1385,7 @@ def __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool.call_once
   ok (i = i1)
 
 /-- Trait implementation: [tls_codec::_#8::ensures::{impl core::ops::function::FnOnce<(alloc::vec::Vec<u8>,), bool> for tls_codec::_#8::ensures::{closure}<'_0, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 375:16-375:35 -/
+    Source: 'tls_codec/src/lib.rs', lines 385:16-385:35 -/
 @[reducible]
 def __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool {Self_ :
   Type _} (SizeInst : Size Self_) (SerializeBytesInst : SerializeBytes Self_) :
@@ -1397,7 +1397,7 @@ def __8.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleVecU8Bool {Self_ :
 }
 
 /-- [tls_codec::_#10::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#10::ensures::{closure}<'_0, '_1, Self_, R>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 425:25-428:97 -/
+    Source: 'tls_codec/src/lib.rs', lines 435:25-438:97 -/
 def __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   {Self_ : Type _} {R : Type _} (allocioreadReadInst : alloc.io.read.Read R)
   (SizeInst : Size Self_) (DeserializeInst : Deserialize Self_)
@@ -1418,7 +1418,7 @@ def __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   else ok false
 
 /-- Trait implementation: [tls_codec::_#10::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#10::ensures::{closure}<'_0, '_1, Self_, R>}]
-    Source: 'tls_codec/src/lib.rs', lines 425:25-428:97 -/
+    Source: 'tls_codec/src/lib.rs', lines 435:25-438:97 -/
 @[reducible]
 def __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
   Type _} {R : Type _} (allocioreadReadInst : alloc.io.read.Read R) (SizeInst :
@@ -1430,7 +1430,7 @@ def __10.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
 }
 
 /-- [tls_codec::_#11::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#11::ensures::{closure}<'_0, Self_, T1>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 440:25-440:83 -/
+    Source: 'tls_codec/src/lib.rs', lines 450:25-450:83 -/
 def __11.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   {Self_ : Type _} {T1 : Type _} (SizeInst : Size Self_) (DeserializeInst :
   Deserialize Self_) (coreconvertAsRefT1SliceU8Inst : core.convert.AsRef T1
@@ -1443,7 +1443,7 @@ def __11.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   ok (i = i1)
 
 /-- Trait implementation: [tls_codec::_#11::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#11::ensures::{closure}<'_0, Self_, T1>}]
-    Source: 'tls_codec/src/lib.rs', lines 440:25-440:83 -/
+    Source: 'tls_codec/src/lib.rs', lines 450:25-450:83 -/
 @[reducible]
 def __11.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
   Type _} {T1 : Type _} (SizeInst : Size Self_) (DeserializeInst : Deserialize
@@ -1455,7 +1455,7 @@ def __11.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
 }
 
 /-- [tls_codec::_#12::ensures::{impl core::ops::function::FnOnce<((Self_, &'_0 [u8]),), bool> for tls_codec::_#12::ensures::{closure}<'_0, '_1, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 470:25-473:79 -/
+    Source: 'tls_codec/src/lib.rs', lines 480:25-483:79 -/
 def
   __12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (DeserializeBytesInst :
@@ -1479,7 +1479,7 @@ def
   else ok false
 
 /-- Trait implementation: [tls_codec::_#12::ensures::{impl core::ops::function::FnOnce<((Self_, &'_0 [u8]),), bool> for tls_codec::_#12::ensures::{closure}<'_0, '_1, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 470:25-473:79 -/
+    Source: 'tls_codec/src/lib.rs', lines 480:25-483:79 -/
 @[reducible]
 def
   __12.ensures.closure.Insts.CoreOpsFunctionFnOnceTuplePairSelf_Shared0SliceU8Bool
@@ -1492,7 +1492,7 @@ def
 }
 
 /-- [tls_codec::_#13::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#13::ensures::{closure}<'_0, Self_>}::call_once]:
-    Source: 'tls_codec/src/lib.rs', lines 484:25-484:74 -/
+    Source: 'tls_codec/src/lib.rs', lines 494:25-494:74 -/
 def __13.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   {Self_ : Type _} (SizeInst : Size Self_) (DeserializeBytesInst :
   DeserializeBytes Self_) (c : __13.ensures.closure Self_)
@@ -1504,7 +1504,7 @@ def __13.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool.call_once
   ok (i = i1)
 
 /-- Trait implementation: [tls_codec::_#13::ensures::{impl core::ops::function::FnOnce<(Self_,), bool> for tls_codec::_#13::ensures::{closure}<'_0, Self_>}]
-    Source: 'tls_codec/src/lib.rs', lines 484:25-484:74 -/
+    Source: 'tls_codec/src/lib.rs', lines 494:25-494:74 -/
 @[reducible]
 def __13.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
   Type _} (SizeInst : Size Self_) (DeserializeBytesInst : DeserializeBytes
@@ -1516,13 +1516,13 @@ def __13.ensures.closure.Insts.CoreOpsFunctionFnOnceTupleSelf_Bool {Self_ :
 }
 
 /-- [tls_codec::{impl core::clone::Clone for tls_codec::U24}::clone]:
-    Source: 'tls_codec/src/lib.rs', lines 502:15-502:20
+    Source: 'tls_codec/src/lib.rs', lines 512:15-512:20
     Visibility: public -/
 def U24.Insts.CoreCloneClone.clone (self : U24) : RustM U24 := do
   ok self
 
 /-- Trait implementation: [tls_codec::{impl core::clone::Clone for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 502:15-502:20 -/
+    Source: 'tls_codec/src/lib.rs', lines 512:15-512:20 -/
 @[reducible]
 impl_def U24.Insts.CoreCloneClone : core.clone.Clone U24 := {
   clone := U24.Insts.CoreCloneClone.clone
@@ -1530,21 +1530,21 @@ impl_def U24.Insts.CoreCloneClone : core.clone.Clone U24 := {
 }
 
 /-- Trait implementation: [tls_codec::{impl core::marker::Copy for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 502:9-502:13 -/
+    Source: 'tls_codec/src/lib.rs', lines 512:9-512:13 -/
 @[reducible]
 def U24.Insts.CoreMarkerCopy : core.marker.Copy U24 := {
   cloneCloneInst := U24.Insts.CoreCloneClone
 }
 
 /-- Trait implementation: [tls_codec::{impl core::fmt::Debug for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 502:22-502:27 -/
+    Source: 'tls_codec/src/lib.rs', lines 512:22-512:27 -/
 @[reducible]
 def U24.Insts.CoreFmtDebug : core.fmt.Debug U24 := {
   fmt := U24.Insts.CoreFmtDebug.fmt
 }
 
 /-- [tls_codec::{impl core::default::Default for tls_codec::U24}::default]:
-    Source: 'tls_codec/src/lib.rs', lines 502:29-502:36
+    Source: 'tls_codec/src/lib.rs', lines 512:29-512:36
     Visibility: public -/
 def U24.Insts.CoreDefaultDefault.default : RustM U24 := do
   let a ←
@@ -1553,21 +1553,21 @@ def U24.Insts.CoreDefaultDefault.default : RustM U24 := do
   ok a
 
 /-- Trait implementation: [tls_codec::{impl core::default::Default for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 502:29-502:36 -/
+    Source: 'tls_codec/src/lib.rs', lines 512:29-512:36 -/
 @[reducible]
 def U24.Insts.CoreDefaultDefault : core.default.Default U24 := {
   default := U24.Insts.CoreDefaultDefault.default
 }
 
 /-- Trait implementation: [tls_codec::{impl core::marker::StructuralPartialEq for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 502:38-502:47 -/
+    Source: 'tls_codec/src/lib.rs', lines 512:38-512:47 -/
 @[reducible]
 def U24.Insts.CoreMarkerStructuralPartialEq : core.marker.StructuralPartialEq
   U24 := {
 }
 
 /-- [tls_codec::{impl core::cmp::PartialEq<tls_codec::U24> for tls_codec::U24}::eq]:
-    Source: 'tls_codec/src/lib.rs', lines 502:38-502:47
+    Source: 'tls_codec/src/lib.rs', lines 512:38-512:47
     Visibility: public -/
 def U24.Insts.CoreCmpPartialEqU24.eq
   (self : U24) (other : U24) : RustM Bool := do
@@ -1575,7 +1575,7 @@ def U24.Insts.CoreCmpPartialEqU24.eq
     self other
 
 /-- Trait implementation: [tls_codec::{impl core::cmp::PartialEq<tls_codec::U24> for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 502:38-502:47 -/
+    Source: 'tls_codec/src/lib.rs', lines 512:38-512:47 -/
 @[reducible]
 impl_def U24.Insts.CoreCmpPartialEqU24 : core.cmp.PartialEq U24 U24 := {
   eq := U24.Insts.CoreCmpPartialEqU24.eq
@@ -1583,26 +1583,26 @@ impl_def U24.Insts.CoreCmpPartialEqU24 : core.cmp.PartialEq U24 U24 := {
 }
 
 /-- Trait implementation: [tls_codec::{impl core::cmp::Eq for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 502:49-502:51 -/
+    Source: 'tls_codec/src/lib.rs', lines 512:49-512:51 -/
 @[reducible]
 def U24.Insts.CoreCmpEq : core.cmp.Eq U24 := {
   PartialEqInst := U24.Insts.CoreCmpPartialEqU24
 }
 
 /-- [tls_codec::{tls_codec::U24}::to_be_bytes]:
-    Source: 'tls_codec/src/lib.rs', lines 521:4-523:5
+    Source: 'tls_codec/src/lib.rs', lines 531:4-533:5
     Visibility: public -/
 def U24.to_be_bytes (self : U24) : RustM (Array Std.U8 3#usize) := do
   ok self
 
 /-- [tls_codec::{tls_codec::U24}::from_be_bytes]:
-    Source: 'tls_codec/src/lib.rs', lines 515:4-517:5
+    Source: 'tls_codec/src/lib.rs', lines 525:4-527:5
     Visibility: public -/
 def U24.from_be_bytes (bytes : Array Std.U8 3#usize) : RustM U24 := do
   ok bytes
 
 /-- [tls_codec::{tls_codec::U24}::MAX]
-    Source: 'tls_codec/src/lib.rs', lines 508:4-508:43
+    Source: 'tls_codec/src/lib.rs', lines 518:4-518:43
     Visibility: public -/
 @[global_simps, irreducible]
 def U24.MAX : RustM U24 := do
@@ -1610,7 +1610,7 @@ def U24.MAX : RustM U24 := do
   ok a
 
 /-- [tls_codec::{tls_codec::U24}::MIN]
-    Source: 'tls_codec/src/lib.rs', lines 511:4-511:41
+    Source: 'tls_codec/src/lib.rs', lines 521:4-521:41
     Visibility: public -/
 @[global_simps, irreducible]
 def U24.MIN : RustM U24 := do
@@ -1618,12 +1618,12 @@ def U24.MIN : RustM U24 := do
   ok a
 
 /-- [tls_codec::{impl core::convert::From<tls_codec::U24> for usize}::from::LEN]
-    Source: 'tls_codec/src/lib.rs', lines 534:8-534:57 -/
+    Source: 'tls_codec/src/lib.rs', lines 544:8-544:57 -/
 @[global_simps, irreducible]
 def FromUsizeU24.from.LEN : RustM Std.Usize := core.mem.size_of Std.Usize
 
 /-- [tls_codec::{impl core::convert::From<tls_codec::U24> for usize}::from]:
-    Source: 'tls_codec/src/lib.rs', lines 533:4-538:5
+    Source: 'tls_codec/src/lib.rs', lines 543:4-548:5
     Visibility: public -/
 def Usize.Insts.CoreConvertFromU24.from (value : U24) : RustM Std.Usize := do
   let usize_bytes ←
@@ -1641,28 +1641,28 @@ def Usize.Insts.CoreConvertFromU24.from (value : U24) : RustM Std.Usize := do
   core.num.Usize.from_be_bytes usize_bytes1
 
 /-- Trait implementation: [tls_codec::{impl core::convert::From<tls_codec::U24> for usize}]
-    Source: 'tls_codec/src/lib.rs', lines 527:0-539:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 537:0-549:1 -/
 @[reducible]
 def Usize.Insts.CoreConvertFromU24 : core.convert.From Std.Usize U24 := {
   «from» := Usize.Insts.CoreConvertFromU24.from
 }
 
 /-- Trait implementation: [tls_codec::{impl core::fmt::Debug for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 542:9-542:14 -/
+    Source: 'tls_codec/src/lib.rs', lines 552:9-552:14 -/
 @[reducible]
 def U24OverflowError.Insts.CoreFmtDebug : core.fmt.Debug U24OverflowError := {
   fmt := U24OverflowError.Insts.CoreFmtDebug.fmt
 }
 
 /-- [tls_codec::{impl core::clone::Clone for tls_codec::U24OverflowError}::clone]:
-    Source: 'tls_codec/src/lib.rs', lines 542:16-542:21
+    Source: 'tls_codec/src/lib.rs', lines 552:16-552:21
     Visibility: public -/
 def U24OverflowError.Insts.CoreCloneClone.clone
   (self : U24OverflowError) : RustM U24OverflowError := do
   ok self
 
 /-- Trait implementation: [tls_codec::{impl core::clone::Clone for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 542:16-542:21 -/
+    Source: 'tls_codec/src/lib.rs', lines 552:16-552:21 -/
 @[reducible]
 impl_def U24OverflowError.Insts.CoreCloneClone : core.clone.Clone
   U24OverflowError := {
@@ -1672,7 +1672,7 @@ impl_def U24OverflowError.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [tls_codec::{impl core::marker::Copy for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 542:23-542:27 -/
+    Source: 'tls_codec/src/lib.rs', lines 552:23-552:27 -/
 @[reducible]
 def U24OverflowError.Insts.CoreMarkerCopy : core.marker.Copy U24OverflowError
   := {
@@ -1680,21 +1680,21 @@ def U24OverflowError.Insts.CoreMarkerCopy : core.marker.Copy U24OverflowError
 }
 
 /-- Trait implementation: [tls_codec::{impl core::marker::StructuralPartialEq for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 542:29-542:38 -/
+    Source: 'tls_codec/src/lib.rs', lines 552:29-552:38 -/
 @[reducible]
 def U24OverflowError.Insts.CoreMarkerStructuralPartialEq :
   core.marker.StructuralPartialEq U24OverflowError := {
 }
 
 /-- [tls_codec::{impl core::cmp::PartialEq<tls_codec::U24OverflowError> for tls_codec::U24OverflowError}::eq]:
-    Source: 'tls_codec/src/lib.rs', lines 542:29-542:38
+    Source: 'tls_codec/src/lib.rs', lines 552:29-552:38
     Visibility: public -/
 def U24OverflowError.Insts.CoreCmpPartialEqU24OverflowError.eq
   (self : U24OverflowError) (other : U24OverflowError) : RustM Bool := do
   ok true
 
 /-- Trait implementation: [tls_codec::{impl core::cmp::PartialEq<tls_codec::U24OverflowError> for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 542:29-542:38 -/
+    Source: 'tls_codec/src/lib.rs', lines 552:29-552:38 -/
 @[reducible]
 impl_def U24OverflowError.Insts.CoreCmpPartialEqU24OverflowError :
   core.cmp.PartialEq U24OverflowError U24OverflowError := {
@@ -1704,14 +1704,14 @@ impl_def U24OverflowError.Insts.CoreCmpPartialEqU24OverflowError :
 }
 
 /-- Trait implementation: [tls_codec::{impl core::cmp::Eq for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 542:40-542:42 -/
+    Source: 'tls_codec/src/lib.rs', lines 552:40-552:42 -/
 @[reducible]
 def U24OverflowError.Insts.CoreCmpEq : core.cmp.Eq U24OverflowError := {
   PartialEqInst := U24OverflowError.Insts.CoreCmpPartialEqU24OverflowError
 }
 
 /-- Trait implementation: [tls_codec::{impl core::fmt::Display for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 545:0-549:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 555:0-559:1 -/
 @[reducible]
 def U24OverflowError.Insts.CoreFmtDisplay : core.fmt.Display U24OverflowError
   := {
@@ -1719,7 +1719,7 @@ def U24OverflowError.Insts.CoreFmtDisplay : core.fmt.Display U24OverflowError
 }
 
 /-- Trait implementation: [tls_codec::{impl core::error::Error for tls_codec::U24OverflowError}]
-    Source: 'tls_codec/src/lib.rs', lines 551:0-551:47 -/
+    Source: 'tls_codec/src/lib.rs', lines 561:0-561:47 -/
 @[reducible]
 def U24OverflowError.Insts.CoreErrorError : core.error.Error U24OverflowError
   := {
@@ -1728,7 +1728,7 @@ def U24OverflowError.Insts.CoreErrorError : core.error.Error U24OverflowError
 }
 
 /-- [tls_codec::{impl core::convert::TryFrom<usize, tls_codec::U24OverflowError> for tls_codec::U24}::try_from]:
-    Source: 'tls_codec/src/lib.rs', lines 563:4-568:5
+    Source: 'tls_codec/src/lib.rs', lines 573:4-578:5
     Visibility: public -/
 def U24.Insts.CoreConvertTryFromUsizeU24OverflowError.try_from
   (value : Std.Usize) : RustM (core.result.Result U24 U24OverflowError) := do
@@ -1745,7 +1745,7 @@ def U24.Insts.CoreConvertTryFromUsizeU24OverflowError.try_from
     ok (core.result.Result.Ok (Array.make 3#usize [ i3, i5, i6 ]))
 
 /-- Trait implementation: [tls_codec::{impl core::convert::TryFrom<usize, tls_codec::U24OverflowError> for tls_codec::U24}]
-    Source: 'tls_codec/src/lib.rs', lines 555:0-569:1 -/
+    Source: 'tls_codec/src/lib.rs', lines 565:0-579:1 -/
 @[reducible]
 def U24.Insts.CoreConvertTryFromUsizeU24OverflowError : core.convert.TryFrom
   U24 Std.Usize U24OverflowError := {
@@ -1753,7 +1753,7 @@ def U24.Insts.CoreConvertTryFromUsizeU24OverflowError : core.convert.TryFrom
 }
 
 /-- [tls_codec::append_checked]:
-    Source: 'tls_codec/src/lib.rs', lines 594:0-598:1
+    Source: 'tls_codec/src/lib.rs', lines 604:0-608:1
     Visibility: public -/
 def append_checked
   (out : alloc.vec.Vec Std.U8) (piece : alloc.vec.Vec Std.U8) :

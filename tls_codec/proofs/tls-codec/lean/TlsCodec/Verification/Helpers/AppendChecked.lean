@@ -1,5 +1,5 @@
-/- `append_checked`: the checked `Vec::append` the derived `SerializeBytes` impls build their output
-with. `append_checked_flat` is its flat fact (`AppOk`), used by `PanicFreedom.lean` for the
+/- `append_checked`: the checked `Vec::append` the derived enum `SerializeBytes` impls build their
+output with. `append_checked_flat` is its flat fact (`AppOk`), used by `PanicFreedom.lean` for the
 function's own obligation and by the derive tactics (`Derive/Bytes.lean`): an `Ok` bounds the
 lengths of what was appended, which keeps the derived `Size` sums below saturation.
 

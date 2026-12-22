@@ -4744,13 +4744,9 @@ Structures of `Assumptions/MissingCoreModels.lean`: no-failure fields (`Clone`, 
 
 /-! ### core.ops.function.FnOnce -/
 
-theorem write_all.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError.Lawful
-  {W : Type _} (coreiowriteWriteInst : core.io.write.Write W)
-  (coreiowriteWriteInstLawful : core.io.write.Write.Lawful W
-    coreiowriteWriteInst) :
-  core.ops.function.FnOnce.Lawful (write_all.closure W) core.io.error.Error
-    Error (write_all.closure.Insts.CoreOpsFunctionFnOnceTupleErrorError
-    coreiowriteWriteInst)
+theorem P.Insts.CoreOpsFunctionFnOnceTupleErrorError.Lawful :
+  core.ops.function.FnOnce.Lawful (core.io.error.Error → RustM Error)
+    core.io.error.Error Error P.Insts.CoreOpsFunctionFnOnceTupleErrorError
   := ⟨⟩
 
 theorem
