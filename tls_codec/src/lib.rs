@@ -285,25 +285,6 @@ pub(crate) fn checked_alloc_len(a: usize, b: usize) -> Result<usize, Error> {
     checked_capacity(a.saturating_add(b))
 }
 
-/// Appends `piece` to `out`, unless the result would be longer than a [`Vec`]
-/// can be (`isize::MAX`), which is [`Error::InvalidVectorLength`].
-///
-/// [`Vec::append`] *panics* on such an overflow. Checking each append, in
-/// constant time, bounds the output without computing its length up front:
-/// the derived `SerializeBytes` impls of enums use this instead of checking
-/// `Size::tls_serialized_len`, which at every nesting level would make
-/// serializing nested types quadratic.
-///
-/// Not public API: `pub` only because `tls_codec_derive`'s generated
-/// `SerializeBytes` impls call it.
-#[doc(hidden)]
-#[inline(always)]
-pub fn append_checked(out: &mut Vec<u8>, mut piece: Vec<u8>) -> Result<(), Error> {
-    checked_capacity(checked_len_add(out.len(), piece.len())?)?;
-    out.append(&mut piece);
-    Ok(())
-}
-
 /// The `Size` trait needs to be implemented by any struct that should be
 /// efficiently serialized.
 /// This allows to collect the length of a serialized structure before allocating
@@ -563,4 +544,33 @@ impl TryFrom<usize> for U24 {
         }
         Ok(U24([(value >> 16) as u8, (value >> 8) as u8, value as u8]))
     }
+}
+
+// Kept after every other item with a hax contract in this module: hax numbers
+// the items it generates for contracts in source order, and the proofs refer
+// to the generated names of the earlier ones.
+/// Appends `piece` to `out`, unless the result would be longer than a [`Vec`]
+/// can be (`isize::MAX`), which is [`Error::InvalidVectorLength`].
+///
+/// [`Vec::append`] *panics* on such an overflow. Checking each append, in
+/// constant time, bounds the output without computing its length up front:
+/// the derived `SerializeBytes` impls of enums use this instead of checking
+/// `Size::tls_serialized_len`, which at every nesting level would make
+/// serializing nested types quadratic.
+///
+/// Not public API: `pub` only because `tls_codec_derive`'s generated
+/// `SerializeBytes` impls call it.
+#[cfg_attr(all(hax, feature = "std"), hax_lib::ensures(|res|
+    if out.len().saturating_add(piece.len()) <= isize::MAX as usize {
+        res == Ok(())
+            && crate::spec::io::is_concat(out.as_slice(), piece.as_slice(), future(out).as_slice())
+    } else {
+        res == Err(Error::InvalidVectorLength) && future(out).as_slice() == out.as_slice()
+    }))]
+#[doc(hidden)]
+#[inline(always)]
+pub fn append_checked(out: &mut Vec<u8>, mut piece: Vec<u8>) -> Result<(), Error> {
+    checked_capacity(checked_len_add(out.len(), piece.len())?)?;
+    out.append(&mut piece);
+    Ok(())
 }
