@@ -136,14 +136,24 @@ impl From<std::io::Error> for Error {
 /// `From<std::io::Error>` impl meant for reading and report the failure as an
 /// [`Error::DecodingError`] (or as [`Error::EndOfStream`]). As there, only the
 /// [`std::io::ErrorKind`] of the failure is formatted.
+///
+/// Every primitive serializer calls this, so it is inlined, with the error
+/// formatting kept out of line in [`write_error`].
 #[cfg(feature = "std")]
+#[inline]
 pub(crate) fn write_all<W: std::io::Write + ?Sized>(
     writer: &mut W,
     bytes: &[u8],
 ) -> Result<(), Error> {
-    writer
-        .write_all(bytes)
-        .map_err(|e| Error::EncodingError(format!("io error: {:?}", e.kind())))
+    writer.write_all(bytes).map_err(write_error)
+}
+
+/// The [`Error::EncodingError`] that [`write_all`] reports for a failed write.
+#[cfg(feature = "std")]
+#[cold]
+#[inline(never)]
+fn write_error(e: std::io::Error) -> Error {
+    Error::EncodingError(format!("io error: {:?}", e.kind()))
 }
 
 /// Upper bound on an up-front allocation sized from an untrusted length hint, so
