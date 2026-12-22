@@ -404,3 +404,28 @@ fn serialize_with_limit_checks_before_writing() {
     );
     assert!(out.is_empty());
 }
+
+/// Reports a different number of bytes than it writes.
+struct MiscountedOutput;
+
+impl Size for MiscountedOutput {
+    fn tls_serialized_len(&self) -> usize {
+        1
+    }
+}
+
+impl Serialize for MiscountedOutput {
+    fn tls_serialize<W: std::io::Write>(&self, writer: &mut W) -> Result<usize, tls_codec::Error> {
+        writer.write_all(&[0]).unwrap();
+        Ok(2)
+    }
+}
+
+#[test]
+fn detached_count_mismatch_is_an_error_not_a_panic() {
+    // In debug builds too: this used to panic on a `debug_assert_eq!`.
+    assert!(matches!(
+        MiscountedOutput.tls_serialize_detached(),
+        Err(tls_codec::Error::EncodingError(_))
+    ));
+}

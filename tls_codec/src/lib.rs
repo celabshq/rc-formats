@@ -309,13 +309,7 @@ pub trait Serialize: Size {
     fn tls_serialize_detached(&self) -> Result<Vec<u8>, Error> {
         let mut buffer = Vec::with_capacity(checked_capacity(self.tls_serialized_len())?);
         let written = self.tls_serialize(&mut buffer)?;
-        debug_assert_eq!(
-            written,
-            buffer.len(),
-            "Expected that {} bytes were written but the output holds {} bytes",
-            written,
-            buffer.len()
-        );
+        // Not an assertion: a mismatch is returned as `Error::EncodingError`.
         if written != buffer.len() {
             Err(Error::EncodingError(format!(
                 "Expected that {} bytes were written but the output holds {} bytes",

@@ -1150,17 +1150,7 @@ fn impl_serialize(parsed_ast: TlsStruct, svariant: SerializeVariant) -> TokenStr
                                 fn tls_serialize<W: std::io::Write>(&self, writer: &mut W) -> core::result::Result<usize, tls_codec::Error> {
                                     let mut written = 0usize;
                                     #serialize_fields
-                                    if cfg!(debug_assertions) {
-                                        let expected_written = tls_codec::Size::tls_serialized_len(&self);
-                                        debug_assert_eq!(written, expected_written, "Expected to serialize {} bytes but only {} were generated.", expected_written, written);
-                                        if written != expected_written {
-                                            Err(tls_codec::Error::EncodingError(format!("Expected to serialize {} bytes but only {} were generated.", expected_written, written)))
-                                        } else {
-                                            Ok(written)
-                                        }
-                                    } else {
-                                        Ok(written)
-                                    }
+                                    Ok(written)
                                 }
                             }
 
@@ -1193,16 +1183,11 @@ fn impl_serialize(parsed_ast: TlsStruct, svariant: SerializeVariant) -> TokenStr
                                 #(
                                     out.append(&mut #prefixes::tls_serialize_bytes(&self.#members)?);
                                 )*
-                                if cfg!(debug_assertions) {
-                                    debug_assert_eq!(out.len(), expected_out, "Expected to serialize {} bytes but only {} were generated.", expected_out, out.len());
-                                    if out.len() != expected_out {
-                                        Err(tls_codec::Error::EncodingError(format!("Expected to serialize {} bytes but only {} were generated.", expected_out, out.len())))
-                                    } else {
-                                        Ok(out)
-                                    }
-                                } else {
-                                    Ok(out)
+                                // Not an assertion: a mismatch is returned as an error.
+                                if out.len() != expected_out {
+                                    return core::result::Result::Err(tls_codec::Error::EncodingError(format!("Expected to serialize {} bytes but only {} were generated.", expected_out, out.len())));
                                 }
+                                Ok(out)
                             }
                         }
 

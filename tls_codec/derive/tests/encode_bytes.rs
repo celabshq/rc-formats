@@ -425,3 +425,37 @@ fn serialize_bytes_with_limit_checks_before_serializing() {
         Err(tls_codec::Error::InvalidVectorLength)
     );
 }
+
+/// Claims a longer serialization than it produces.
+struct ShortOutput;
+
+impl Size for ShortOutput {
+    fn tls_serialized_len(&self) -> usize {
+        2
+    }
+}
+
+impl SerializeBytes for ShortOutput {
+    fn tls_serialize_bytes(&self) -> Result<Vec<u8>, tls_codec::Error> {
+        Ok(vec![0])
+    }
+}
+
+#[derive(TlsSerializeBytes, TlsSize)]
+struct WithShortOutput {
+    a: u8,
+    short: ShortOutput,
+}
+
+#[test]
+fn length_mismatch_is_an_error_not_a_panic() {
+    // In debug builds too: this used to panic on a `debug_assert_eq!`.
+    assert!(matches!(
+        WithShortOutput {
+            a: 1,
+            short: ShortOutput
+        }
+        .tls_serialize_bytes(),
+        Err(tls_codec::Error::EncodingError(_))
+    ));
+}
